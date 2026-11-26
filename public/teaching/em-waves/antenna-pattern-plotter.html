@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antenna Pattern Plotter</title>
+<style>
+  html, body { margin: 0; background: #f4f5f7; }
+
+  .apl {
+    --ink: #1f2937; --muted: #6b7280; --line: #e3e6ea; --accent: #0f766e; --accent-soft: #e3f1ef;
+    --curA: #dc2626; --curB: #2563eb;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+  }
+  .apl *, .apl *::before, .apl *::after { box-sizing: border-box; }
+  .apl button, .apl input, .apl select { font: inherit; color: inherit; }
+  .apl [hidden] { display: none !important; }
+
+  .apl-header { max-width: 1260px; margin: 0 auto; padding: 22px 20px 4px; }
+  .apl-header h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.01em; }
+  .apl-header p { margin: 0; color: var(--muted); }
+
+  .apl-layout { max-width: 1260px; margin: 0 auto; padding: 14px 20px 32px; display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+  @media (max-width: 920px) { .apl-layout { grid-template-columns: 1fr; } }
+
+  .apl-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+  .apl-plot { padding: 12px; position: relative; }
+  .apl-canvas-wrap { position: relative; width: 100%; max-width: 820px; margin: 0 auto; aspect-ratio: 1 / 1; }
+  .apl-canvas-wrap.cart { max-width: none; aspect-ratio: 16 / 10; }
+  .apl-canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    touch-action: none; cursor: crosshair; }
+  .apl-under { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; justify-content: space-between;
+    padding: 8px 4px 0; font-size: 13px; color: var(--muted); }
+  .apl-legend { display: flex; gap: 4px 14px; flex-wrap: wrap; }
+  .apl-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .apl-legend span.active { color: var(--ink); font-weight: 600; }
+  .apl-legend i { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
+  .apl-readout { font-variant-numeric: tabular-nums; }
+  .apl-drop-note { display: none; position: absolute; inset: 0; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, 0.88); border: 2px dashed var(--accent); border-radius: 12px;
+    color: var(--accent); font-weight: 600; font-size: 16px; pointer-events: none; }
+  .apl-dragging .apl-drop-note { display: flex; }
+
+  .apl-side { display: flex; flex-direction: column; gap: 12px; }
+  .apl-panel { padding: 12px 14px 14px; }
+  .apl-panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+    margin: 0 0 10px; font-weight: 650; }
+  .apl-panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .apl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .apl-row + .apl-row { margin-top: 8px; }
+  .apl-row .lbl { color: var(--muted); font-size: 13px; min-width: 82px; }
+  .apl-grow { flex: 1 1 auto; }
+
+  .apl-btn { appearance: none; border: 1px solid #cfd4da; background: #fff; border-radius: 8px; padding: 6px 11px;
+    font-size: 13px; line-height: 1.2; cursor: pointer; white-space: nowrap; }
+  .apl-btn:hover { background: #f3f4f6; }
+  .apl-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .apl-btn.primary:hover { background: #0c5f58; }
+  .apl-btn.tall { padding: 8px 11px; }
+  .apl-btn.icon { padding: 4px 8px; color: var(--muted); }
+  .apl-btn:disabled { opacity: 0.45; cursor: default; }
+  .apl-link { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-size: 12.5px; text-decoration: underline; }
+  .apl-link.danger { color: #b91c1c; }
+  .apl :focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+
+  .apl-seg { display: inline-flex; border: 1px solid #cfd4da; border-radius: 8px; overflow: hidden; }
+  .apl-seg button { border: 0; background: #fff; padding: 5px 11px; font-size: 13px; cursor: pointer; }
+  .apl-seg button + button { border-left: 1px solid #cfd4da; }
+  .apl-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  .apl-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+
+  /* pattern list */
+  .apl-list { display: flex; flex-direction: column; gap: 3px; max-height: 300px; overflow: auto; }
+  .apl-pat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 2px;
+    padding: 2px 2px 2px 6px; border-radius: 8px; border: 1px solid transparent; }
+  .apl-pat:hover { background: #f6f7f9; }
+  .apl-pat.active { background: var(--accent-soft); border-color: #bfe0dc; }
+  .apl-pat input[type="checkbox"] { margin: 0 4px 0 0; cursor: pointer; }
+  .apl-pat-name { display: flex; align-items: center; gap: 7px; min-width: 0; background: none; border: 0; padding: 5px 4px;
+    cursor: pointer; text-align: left; font-size: 13.5px; border-radius: 6px; }
+  .apl-pat-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .apl-pat-name i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .apl-pat.active .apl-pat-name { font-weight: 600; }
+  .apl-pat.off .apl-pat-name span { color: var(--muted); }
+  .apl-ib { width: 28px; height: 28px; display: inline-grid; place-items: center; border: 0; background: none;
+    border-radius: 6px; color: var(--muted); cursor: pointer; padding: 0; }
+  .apl-ib:hover { background: rgba(15, 23, 42, 0.07); color: var(--ink); }
+  .apl-ib svg { width: 15px; height: 15px; }
+  .apl-empty { color: var(--muted); font-size: 13px; padding: 4px 2px 2px; }
+  .apl-msg { font-size: 12.5px; margin-top: 8px; white-space: pre-line; }
+  .apl-msg:empty { display: none; }
+  .apl-msg.err { color: #b91c1c; }
+  .apl-msg.ok { color: var(--accent); }
+
+  .apl-active { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; min-width: 0; max-width: 200px; }
+  .apl-active span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .apl-active i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+
+  .apl-num { width: 54px; padding: 4px 6px; border: 1px solid #cfd4da; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  .apl select { padding: 6px 8px; border: 1px solid #cfd4da; border-radius: 8px; background: #fff; min-width: 0; }
+
+  .apl-mk { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 8px; font-size: 13px; }
+  .apl-mk th, .apl-mk td { padding: 2px 3px; text-align: right; white-space: nowrap; }
+  .apl-mk thead th { font-size: 11.5px; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  .apl-mk tbody th { text-align: left; font-weight: 700; width: 20px; }
+  .apl-mk td.d { color: var(--muted); }
+  .apl-mk input { width: 60px; text-align: right; padding: 2px 5px; border: 1px solid transparent; border-radius: 6px;
+    background: transparent; font-variant-numeric: tabular-nums; }
+  .apl-mk input:hover { border-color: #cfd4da; }
+  .apl-mk input:focus { border-color: #2563eb; background: #fff; outline: none; }
+  .apl-mk .apl-ib { width: 24px; height: 24px; }
+  .apl-tip { position: absolute; left: 0; top: 0; pointer-events: none; background: rgba(17, 24, 39, 0.92); color: #fff;
+    border-radius: 8px; padding: 6px 9px; font-size: 12.5px; line-height: 1.45; font-variant-numeric: tabular-nums;
+    white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); z-index: 2; }
+  .apl-tip b { font-size: 13px; }
+  .apl-tip .m { color: #99f6e4; font-size: 11px; margin-left: 6px; }
+  .apl-tip .r { display: flex; align-items: center; gap: 6px; }
+  .apl-tip .r i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  .apl-tip .r .v { margin-left: auto; padding-left: 12px; }
+  .apl-tip .r.act { font-weight: 600; }
+  .apl-hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+
+  .apl-log { margin-top: 10px; border: 1px solid var(--line); background: #fafbfc; border-radius: 8px; padding: 8px 10px;
+    max-height: 300px; overflow: auto; font-variant-numeric: tabular-nums; }
+  .apl-log .empty { color: var(--muted); font-size: 13px; }
+  .apl-entry + .apl-entry { border-top: 1px dashed #d5d9de; margin-top: 8px; padding-top: 8px; }
+  .apl-entry .t { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .apl-entry .t i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .apl-entry .big { font-size: 18px; font-weight: 650; margin: 1px 0; }
+  .apl-entry .l { font-size: 13px; }
+  .apl-entry .warn { font-size: 12.5px; color: #92400e; }
+
+  .apl-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* Dialogs */
+  .apl-dialog { border: 0; border-radius: 14px; padding: 0; width: min(880px, 96vw); max-height: 92vh;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.3); color: var(--ink); }
+  .apl-dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+  .apl-dlg { display: flex; flex-direction: column; max-height: 92vh; }
+  .apl-dlg > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .apl-dlg > header h2 { margin: 0; font-size: 17px; }
+  .apl-dlg-body { padding: 14px 18px; overflow: auto; }
+  .apl-dlg > footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line); background: #fafbfc; border-radius: 0 0 14px 14px; }
+  .apl-entry-top { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; }
+  .apl-entry-top label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); }
+  .apl-entry-top input { padding: 6px 8px; border: 1px solid #cfd4da; border-radius: 7px; color: var(--ink); }
+  .apl-entry-top input.name { width: 220px; }
+  .apl-entry-top input.step { width: 80px; }
+  .apl-units { display: flex; flex-wrap: wrap; gap: 6px 18px; border: 0; padding: 0; margin: 12px 0 0; }
+  .apl-units legend { font-size: 12.5px; color: var(--muted); padding: 0; margin-bottom: 4px; width: 100%; }
+  .apl-units label { display: inline-flex; gap: 6px; align-items: baseline; cursor: pointer; }
+  .apl-egrid { column-width: 150px; column-gap: 18px; margin-top: 12px; }
+  .apl-eitem { display: flex; align-items: center; gap: 8px; padding: 2px 0; break-inside: avoid; }
+  .apl-eitem label { width: 46px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .apl-eitem input { width: 86px; padding: 4px 7px; border: 1px solid #cfd4da; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  .apl-eitem input.bad { border-color: #dc2626; background: #fef2f2; }
+  .apl-eitem input.filled { background: #f6fbfa; }
+  .apl-estatus { font-size: 13px; color: var(--muted); }
+  .apl-estatus.err { color: #b91c1c; }
+
+  .apl-print { display: none; }
+  @media print {
+    html, body { background: #fff; }
+    .apl > :not(.apl-print) { display: none !important; }
+    .apl-print { display: block; color: #000; }
+    .apl-print h1 { font-size: 18px; margin: 0 0 8px; }
+    .apl-print .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; font-size: 12px; margin-bottom: 8px; }
+    .apl-print img { display: block; width: 100%; max-width: 16.5cm; margin: 4px auto 8px; }
+    .apl-print table { border-collapse: collapse; font-size: 12px; margin: 6px 0; }
+    .apl-print td, .apl-print th { border: 1px solid #999; padding: 3px 8px; text-align: right; }
+    .apl-print pre { font: 12px/1.4 system-ui, sans-serif; white-space: pre-wrap; margin: 6px 0 0; }
+    @page { margin: 14mm; }
+  }
+</style>
+</head>
+<body>
+<div class="apl" id="apl">
+
+  <header class="apl-header">
+    <h1>Antenna Pattern Plotter</h1>
+    <p>Enter the RF-detector readings, plot the radiation pattern and measure beamwidth, front-to-back ratio and directive gain.</p>
+  </header>
+
+  <main class="apl-layout">
+    <section class="apl-card apl-plot" aria-label="Plot">
+      <div class="apl-canvas-wrap" id="apl-wrap"><canvas id="apl-canvas" aria-label="Radiation pattern plot"></canvas><div class="apl-tip" id="apl-tip" hidden></div></div>
+      <div class="apl-under">
+        <div class="apl-legend" id="apl-legend"></div>
+        <div class="apl-readout">Hover to read values · click to drop a marker</div>
+      </div>
+      <div class="apl-drop-note">Drop files to add them to the plot</div>
+    </section>
+
+    <aside class="apl-side">
+      <section class="apl-card apl-panel" aria-labelledby="h-pat">
+        <div class="apl-panel-head"><h2 id="h-pat">Patterns</h2><button type="button" class="apl-link danger" id="apl-clearall" hidden>remove all</button></div>
+        <div class="apl-list" id="apl-list"></div>
+        <div class="apl-row" style="margin-top:10px">
+          <button type="button" class="apl-btn primary tall apl-grow" id="apl-manual">Manual Entry</button>
+          <button type="button" class="apl-btn tall apl-grow" id="apl-add">Add files…</button>
+        </div>
+        <p class="apl-hint">Select several files at once, or drop them onto the plot. Values in files are read as levels in dB. Click a pattern's name to measure on it.</p>
+        <div class="apl-msg" id="apl-msg" role="status"></div>
+        <input type="file" id="apl-file" accept=".apn,.csv,.txt,text/plain" multiple hidden>
+      </section>
+
+      <section class="apl-card apl-panel" aria-labelledby="h-plot">
+        <h2 id="h-plot">Plot</h2>
+        <div class="apl-row"><span class="lbl">Plot type</span>
+          <div class="apl-seg" id="apl-ptype"><button type="button" data-v="polar" aria-pressed="true">Polar</button><button type="button" data-v="cart" aria-pressed="false">Cartesian</button></div>
+        </div>
+        <div class="apl-row"><span class="lbl">Scale (dB)</span>
+          <input class="apl-num" id="apl-smin" inputmode="decimal" value="0" aria-label="Scale minimum (dB)"> to
+          <input class="apl-num" id="apl-smax" inputmode="decimal" value="40" aria-label="Scale maximum (dB)">
+          <button type="button" class="apl-link" id="apl-sfit">fit</button>
+          <button type="button" class="apl-link" id="apl-sreset">0–40</button>
+        </div>
+        <div class="apl-row"><span class="lbl">Between points</span>
+          <div class="apl-seg" id="apl-interp"><button type="button" data-v="linear" aria-pressed="true">Linear</button><button type="button" data-v="smooth" aria-pressed="false">Smooth</button></div>
+        </div>
+        <div class="apl-row"><label class="apl-check"><input type="checkbox" id="apl-pts" checked> Show measured points</label></div>
+      </section>
+
+      <section class="apl-card apl-panel" aria-labelledby="h-mk">
+        <div class="apl-panel-head"><h2 id="h-mk">Markers</h2><button type="button" class="apl-link" id="apl-mkclr" hidden>clear</button></div>
+        <div class="apl-row"><span class="lbl">Measuring</span><span class="apl-active" id="apl-active"><span>—</span></span></div>
+        <div id="apl-mk"></div>
+      </section>
+
+      <section class="apl-card apl-panel" aria-labelledby="h-auto">
+        <h2 id="h-auto">Auto-measure</h2>
+        <div class="apl-row">
+          <select id="apl-measure" class="apl-grow" aria-label="Auto-measure">
+            <option value="">Choose a measurement…</option>
+            <option value="beamwidth">Beamwidth</option>
+            <option value="fb">Front-to-back Ratio</option>
+            <option value="gain">Directive Gain</option>
+          </select>
+          <button type="button" class="apl-btn" id="apl-run">Run</button>
+        </div>
+        <div class="apl-row" style="margin-top:6px"><button type="button" class="apl-link" id="apl-runall">run on all visible patterns</button></div>
+        <div class="apl-log" id="apl-log" aria-live="polite"><div class="empty">Results appear here.</div></div>
+        <div class="apl-row" style="margin-top:6px"><span class="apl-grow"></span><button type="button" class="apl-link" id="apl-logclr">clear results</button></div>
+      </section>
+
+      <div class="apl-actions">
+        <button type="button" class="apl-btn" id="apl-print">Print</button>
+        <button type="button" class="apl-btn" id="apl-png">Save PNG</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Manual entry -->
+  <dialog class="apl-dialog" id="apl-entry" aria-labelledby="apl-entry-title">
+    <div class="apl-dlg">
+      <header><h2 id="apl-entry-title">Manual Entry</h2><button type="button" class="apl-btn icon" data-close aria-label="Close">✕</button></header>
+      <div class="apl-dlg-body">
+        <div class="apl-entry-top">
+          <label>Name <input class="name" id="apl-e-name" value="Exp3_YU5efd" autocomplete="off"></label>
+          <label>Enter angle step (°) <input class="step" id="apl-e-step" value="10" inputmode="decimal" autocomplete="off"></label>
+          <button type="button" class="apl-btn" id="apl-e-make">Create table</button>
+        </div>
+        <fieldset class="apl-units">
+          <legend>Values are entered as</legend>
+          <label><input type="radio" name="apl-e-unit" value="uA" checked><span>RF-detector reading I<sub>RF</sub> (µA)</span></label>
+          <label><input type="radio" name="apl-e-unit" value="dB"><span>Level L<sub>I</sub> (dBµA)</span></label>
+        </fieldset>
+        <p class="apl-hint">Type the reading for each angle and press Enter to go to the next angle. Pasting a column of values (for example from Excel) fills consecutive angles. Readings are plotted as L = 20·log<sub>10</sub>(I<sub>RF</sub> / 1 µA).</p>
+        <div class="apl-egrid" id="apl-egrid"></div>
+      </div>
+      <footer>
+        <span class="apl-estatus" id="apl-estatus" role="status"></span>
+        <span class="apl-grow"></span>
+        <button type="button" class="apl-btn" id="apl-e-clear">Clear values</button>
+        <button type="button" class="apl-btn" id="apl-e-save">Save .apn</button>
+        <button type="button" class="apl-btn" id="apl-e-new" hidden>Add as new pattern</button>
+        <button type="button" class="apl-btn primary" id="apl-e-add">Add to plot</button>
+      </footer>
+    </div>
+  </dialog>
+
+
+  <!-- Print layout -->
+  <div class="apl-print" id="apl-printarea" aria-hidden="true">
+    <h1>Antenna Radiation Characteristics</h1>
+    <div class="meta" id="apl-pmeta"></div>
+    <img id="apl-pimg" alt="">
+    <div id="apl-pcur"></div>
+    <pre id="apl-plog"></pre>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------------------------------------------------------- helpers */
+  var $ = function (id) { return document.getElementById(id); };
+  var DB_FLOOR = -40;                    // level used for readings <= 0 µA
+  var PALETTE = ['#15803d', '#7c3aed', '#c2410c', '#0e7490', '#be185d', '#4d7c0f', '#a16207', '#475569'];
+  var COL = { A: '#dc2626', B: '#2563eb', max: '#b91c1c', thr: '#d97706' };
+  var MK_COL = ['#dc2626', '#2563eb', '#111827', '#db2777', '#0891b2', '#65a30d', '#9333ea', '#ea580c'];
+  var MAX_MK = MK_COL.length, SNAP_DEG = 1;
+  var FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  var ICON = {
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
+    remove: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+  };
+
+  function norm(a) { a = a % 360; if (a < 0) a += 360; return a; }
+  function fmtA(a) { var v = Math.round(norm(a) * 10) / 10; if (v >= 360) v -= 360; return v.toFixed(1); }
+  function fmt(x, d) { if (x == null || !isFinite(x)) return '—'; var s = x.toFixed(d); return /^-0(\.0+)?$/.test(s) ? s.slice(1) : s; }
+  function sfmt(x, d) { var s = fmt(x, d); return parseFloat(s) > 0 ? '+' + s : s; }
+  function wrapDiff(d) { d = norm(d + 180) - 180; return d === -180 ? 180 : d; }
+  function parseNum(s) {
+    if (s == null) return null;
+    s = String(s).trim().replace(/°/g, '').replace(',', '.');
+    if (s === '') return null;
+    var v = Number(s);
+    return isFinite(v) ? v : NaN;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+  function recall(k) { try { var s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+
+  function openDialog(d) { if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', ''); }
+  function closeDialog(d) { if (typeof d.close === 'function') d.close(); else d.removeAttribute('open'); }
+
+  function download(filename, text, type) {
+    var blob = text instanceof Blob ? text : new Blob([text], { type: type || 'text/plain' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  /* ------------------------------------------------------------------ state */
+  var state = {
+    pats: [], activeId: null, nextId: 1, editId: null,
+    plotType: 'polar', scaleMin: 0, scaleMax: 40, interp: 'linear', showPoints: true,
+    markers: [], hover: null, overlay: null, log: []
+  };
+
+  /* ------------------------------------------------------------- data model */
+  // pairs: [[angleDeg, value], ...]; unit 'uA' (reading) or 'dB' (level)
+  function makeMem(name, unit, pairs, step) {
+    var map = new Map();
+    pairs.forEach(function (p) {
+      if (!isFinite(p[0]) || !isFinite(p[1])) return;
+      var a = Math.round(norm(p[0]) * 1e6) / 1e6;
+      if (a >= 360) a = 0;
+      if (!map.has(a)) map.set(a, p[1]);            // first wins: keeps 0° over a duplicate 360°
+    });
+    var angles = Array.from(map.keys()).sort(function (x, y) { return x - y; });
+    var raw = angles.map(function (a) { return map.get(a); });
+    var nonPos = 0;
+    var db = raw.map(function (v) {
+      if (unit === 'dB') return v;
+      if (v > 0) return Math.max(DB_FLOOR, 20 * Math.log10(v));
+      nonPos++; return DB_FLOOR;
+    });
+    return { name: name || 'unnamed', unit: unit, step: step || null, angles: angles, raw: raw, db: db, nonPos: nonPos };
+  }
+
+  // Periodic interpolation of level (dB) versus angle. 'smooth' = monotone cubic (Fritsch–Butland),
+  // which never overshoots the measured points, so the maximum stays at a measured angle.
+  function buildInterp(mem, mode) {
+    if (!mem || !mem.angles.length) return null;
+    var n = mem.angles.length, X = mem.angles.slice(), Y = mem.db.slice();
+    if (n === 1) return function () { return Y[0]; };
+    X.push(X[0] + 360); Y.push(Y[0]);
+    var h = [], d = [], i;
+    for (i = 0; i < n; i++) { h[i] = X[i + 1] - X[i]; d[i] = (Y[i + 1] - Y[i]) / h[i]; }
+    var m = null;
+    if (mode === 'smooth') {
+      m = [];
+      for (i = 0; i < n; i++) {
+        var ip = (i - 1 + n) % n, d0 = d[ip], d1 = d[i], h0 = h[ip], h1 = h[i];
+        if (d0 * d1 <= 0) m[i] = 0;
+        else { var w1 = 2 * h1 + h0, w2 = h1 + 2 * h0; m[i] = (w1 + w2) / (w1 / d0 + w2 / d1); }
+      }
+      m.push(m[0]);
+    }
+    var x0 = X[0];
+    return function (theta) {
+      var t = norm(theta - x0) + x0;
+      var lo = 0, hi = n - 1;
+      while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (X[mid] <= t) lo = mid; else hi = mid - 1; }
+      var s = (t - X[lo]) / h[lo];
+      if (!m) return Y[lo] + (Y[lo + 1] - Y[lo]) * s;
+      var s2 = s * s, s3 = s2 * s;
+      return (2 * s3 - 3 * s2 + 1) * Y[lo] + (s3 - 2 * s2 + s) * h[lo] * m[lo] +
+             (-2 * s3 + 3 * s2) * Y[lo + 1] + (s3 - s2) * h[lo] * m[lo + 1];
+    };
+  }
+
+  function refreshPat(p) { p.f = buildInterp(p, state.interp); p.pts = sampleTrace(p.f); }
+
+  /* --------------------------------------------------------- pattern list */
+  function getPat(id) { for (var i = 0; i < state.pats.length; i++) if (state.pats[i].id === id) return state.pats[i]; return null; }
+  function activePat() { return getPat(state.activeId); }
+  function activeF() { var p = activePat(); return p ? p.f : null; }
+  function freeColor() {
+    var used = state.pats.map(function (p) { return p.color; });
+    for (var i = 0; i < PALETTE.length; i++) if (used.indexOf(PALETTE[i]) < 0) return PALETTE[i];
+    return PALETTE[state.pats.length % PALETTE.length];
+  }
+  function sameData(a, b) { return a.name === b.name && a.unit === b.unit && a.angles.join() === b.angles.join() && a.raw.join() === b.raw.join(); }
+
+  function addPattern(mem, activate, quiet) {
+    var p = mem;
+    p.id = state.nextId++; p.color = p.color || freeColor(); p.visible = p.visible !== false;
+    refreshPat(p);
+    state.pats.push(p);
+    if (activate || state.activeId == null) { state.activeId = p.id; state.overlay = null; }
+    if (!quiet) changed();
+    return p;
+  }
+  function updatePattern(id, mem) {
+    var p = getPat(id); if (!p) return addPattern(mem, true);
+    ['name', 'unit', 'step', 'angles', 'raw', 'db', 'nonPos'].forEach(function (k) { p[k] = mem[k]; });
+    refreshPat(p);
+    if (id === state.activeId) state.overlay = null;
+    changed();
+    return p;
+  }
+  function removePattern(id) {
+    state.pats = state.pats.filter(function (p) { return p.id !== id; });
+    if (state.activeId === id) { state.activeId = state.pats.length ? state.pats[0].id : null; state.overlay = null; }
+    if (state.editId === id) state.editId = null;
+    changed();
+  }
+  function setActive(id) {
+    if (state.activeId === id) return;
+    state.activeId = id; state.overlay = null;
+    renderList(); updateMarkersUI(); render(); savePats();
+  }
+  function changed() { ensureScaleFits(); renderList(); updateMarkersUI(); render(); savePats(); }
+
+  function savePats() {
+    store('apl-patterns-v1', {
+      active: state.pats.findIndex(function (p) { return p.id === state.activeId; }),
+      pats: state.pats.map(function (p) { return { name: p.name, unit: p.unit, step: p.step, angles: p.angles, raw: p.raw, color: p.color, visible: p.visible }; })
+    });
+  }
+
+  function renderList() {
+    var list = $('apl-list'); list.innerHTML = '';
+    $('apl-clearall').hidden = state.pats.length < 2;
+    if (!state.pats.length) { list.innerHTML = '<div class="apl-empty">No patterns yet. Use Manual Entry or add saved files.</div>'; }
+    state.pats.forEach(function (p) {
+      var row = document.createElement('div');
+      row.className = 'apl-pat' + (p.id === state.activeId ? ' active' : '') + (p.visible ? '' : ' off');
+      row.dataset.id = p.id;
+      var n = esc(p.name);
+      row.innerHTML =
+        '<input type="checkbox" data-act="vis"' + (p.visible ? ' checked' : '') + ' aria-label="Show ' + n + '" title="Show / hide">' +
+        '<button type="button" class="apl-pat-name" data-act="select" aria-pressed="' + (p.id === state.activeId) + '" title="' + n + ' · ' + p.angles.length + ' points. Click to measure on this pattern">' +
+          '<i style="background:' + p.color + '"></i><span>' + n + '</span></button>' +
+        '<button type="button" class="apl-ib" data-act="edit" title="Edit values" aria-label="Edit ' + n + '">' + ICON.edit + '</button>' +
+        '<button type="button" class="apl-ib" data-act="save" title="Download .apn file" aria-label="Download ' + n + '">' + ICON.save + '</button>' +
+        '<button type="button" class="apl-ib" data-act="remove" title="Remove" aria-label="Remove ' + n + '">' + ICON.remove + '</button>';
+      list.appendChild(row);
+    });
+    // legend and "measuring" label
+    var lg = $('apl-legend'); lg.innerHTML = '';
+    state.pats.forEach(function (p) {
+      if (!p.visible) return;
+      var s = document.createElement('span'); if (p.id === state.activeId) s.className = 'active';
+      s.innerHTML = '<i style="background:' + p.color + '"></i>' + esc(p.name);
+      lg.appendChild(s);
+    });
+    var ap = activePat(), act = $('apl-active');
+    act.innerHTML = ap ? '<i style="background:' + ap.color + '"></i><span title="' + esc(ap.name) + '">' + esc(ap.name) + '</span>' : '<span style="font-weight:400;color:var(--muted)">no pattern yet</span>';
+  }
+
+  $('apl-list').addEventListener('click', function (e) {
+    var t = e.target.closest('[data-act]'); if (!t) return;
+    var p = getPat(Number(t.closest('.apl-pat').dataset.id)); if (!p) return;
+    var act = t.dataset.act;
+    if (act === 'select') setActive(p.id);
+    else if (act === 'edit') openEntry(p);
+    else if (act === 'save') download(safeFileName(p.name), serialize(p.name, p.unit, p.step, p.angles.map(function (a, i) { return [a, p.raw[i]]; })));
+    else if (act === 'remove') { removePattern(p.id); setMsg('Removed “' + p.name + '”.'); }
+  });
+  $('apl-list').addEventListener('change', function (e) {
+    if (e.target.dataset.act !== 'vis') return;
+    var p = getPat(Number(e.target.closest('.apl-pat').dataset.id)); if (!p) return;
+    p.visible = e.target.checked; renderList(); render(); savePats();
+  });
+  var clearArmed = null;
+  $('apl-clearall').addEventListener('click', function () {
+    var b = $('apl-clearall');
+    if (!clearArmed) {
+      b.textContent = 'click again to remove all';
+      clearArmed = setTimeout(function () { clearArmed = null; b.textContent = 'remove all'; }, 3000);
+      return;
+    }
+    clearTimeout(clearArmed); clearArmed = null; b.textContent = 'remove all';
+    state.pats = []; state.activeId = null; state.overlay = null; state.editId = null;
+    changed(); setMsg('All patterns removed.');
+  });
+
+  /* ----------------------------------------------------------- file parsing */
+  function tokenize(line) {
+    if (/[;\t]/.test(line)) return { toks: line.split(/[;\t]+/), comma: true };
+    if (/\s/.test(line)) return { toks: line.split(/\s+/).map(function (s) { return s.replace(/,$/, ''); }), comma: true };
+    if (line.indexOf(',') >= 0) {
+      var parts = line.split(',');
+      if (parts.length > 2 || line.indexOf('.') >= 0) return { toks: parts, comma: false };
+      return { toks: parts, amb: true };
+    }
+    return { toks: [line], comma: true };
+  }
+  function nums(toks, comma) {
+    var out = [];
+    toks.forEach(function (t) {
+      t = t.trim(); if (!t) return;
+      var v = comma ? parseNum(t) : parseNum(t.replace(/,/g, ''));
+      if (v != null && !isNaN(v)) out.push(v);
+    });
+    return out;
+  }
+
+  function parseApn(text, fname) {
+    if (/\u0000/.test(text)) throw new Error('binary format (probably from the original Windows program); re-enter the values via Manual Entry');
+    var name = null, unit = null, step = null, rows = [], amb = [];
+    text.split(/\r\n|\r|\n/).forEach(function (raw) {
+      var line = raw.trim();
+      if (!line) return;
+      if (/^(;|#|\/\/)/.test(line)) {
+        var m = line.replace(/^(;|#|\/\/)+/, '').trim().match(/^([A-Za-z_ ]+?)\s*[=:]\s*(.+)$/);
+        if (m) {
+          var k = m[1].toLowerCase(), v = m[2].trim();
+          if (k === 'name') name = v;
+          else if (k === 'unit') unit = /db/i.test(v) ? 'dB' : 'uA';
+          else if (k === 'step') { var s = parseNum(v); if (s > 0) step = s; }
+        }
+        return;
+      }
+      var plain = line.replace(/°/g, '').replace(/\d[eE][-+]?\d/g, '0');
+      if (/[A-Za-zµ]/.test(plain)) {           // column header, e.g. "Angle;IRF [µA]"
+        var tk = tokenize(line).toks.map(function (s) { return s.trim(); }).filter(Boolean);
+        var col = (tk[1] || tk[0] || '');
+        if (!unit) { if (/db/i.test(col) && !/^i/i.test(col)) unit = 'dB'; else if (/[uµ]a|reading|i_?rf/i.test(col)) unit = 'uA'; }
+        return;
+      }
+      var t = tokenize(line);
+      if (t.amb) { amb.push({ idx: rows.length, parts: t.toks }); rows.push(null); return; }
+      var v2 = nums(t.toks, t.comma);
+      if (v2.length) rows.push(v2);
+    });
+
+    if (amb.length) {                           // "12,5": one decimal number or the pair (12, 5)?
+      var pairsElsewhere = rows.filter(function (r) { return r && r.length >= 2; }).length;
+      var singlesElsewhere = rows.filter(function (r) { return r && r.length === 1; }).length;
+      var firsts = amb.map(function (a) { return Number(a.parts[0]); });
+      var increasing = firsts.every(function (v, i) { return /^\s*\d+\s*$/.test(amb[i].parts[0]) && (i === 0 || v > firsts[i - 1]); });
+      var asPairs = pairsElsewhere > singlesElsewhere || (singlesElsewhere === 0 && amb.length >= 3 && increasing && firsts[firsts.length - 1] < 360.0001);
+      amb.forEach(function (a) {
+        rows[a.idx] = asPairs ? [Number(a.parts[0]), Number(a.parts[1])] : [parseNum(a.parts[0] + '.' + a.parts[1])];
+      });
+    }
+    rows = rows.filter(function (r) { return r && r.length && r.every(isFinite); });
+    var pairRows = rows.filter(function (r) { return r.length >= 2; });
+    var singleRows = rows.filter(function (r) { return r.length === 1; }).map(function (r) { return r[0]; });
+    var pairs;
+    if (pairRows.length && pairRows.length >= singleRows.length) {
+      pairs = pairRows.map(function (r) { return [r[0], r[1]]; });
+      if (!step && pairs.length > 1) step = Math.abs(pairs[1][0] - pairs[0][0]) || null;
+    } else if (singleRows.length) {
+      var vals = singleRows;
+      if (!step && vals.length >= 4) {           // first number might be the angle step
+        var s0 = vals[0], q = 360 / s0;
+        if (s0 > 0 && s0 <= 180 && Math.abs(q - Math.round(q)) < 1e-9 && (Math.round(q) === vals.length - 1 || Math.round(q) + 1 === vals.length - 1)) {
+          step = s0; vals = vals.slice(1);
+        }
+      }
+      if (!step) step = 360 / vals.length;
+      pairs = vals.map(function (v, i) { return [i * step, v]; });
+    } else {
+      throw new Error('no numbers found');
+    }
+    if (!unit) unit = 'dB';                     // values in files are levels in dB unless the file says otherwise
+    var base = (fname || '').replace(/\.[^.]+$/, '');
+    var mem = makeMem(name || base || 'unnamed', unit, pairs, step);
+    if (mem.angles.length < 3) throw new Error('only ' + mem.angles.length + ' data point(s) found; at least 3 are needed');
+    return mem;
+  }
+
+  // files are always written as levels in dB; readings in µA are converted with 20·log10(I / 1 µA)
+  function serialize(name, unit, step, pairs) {
+    var lines = [
+      '; Antenna radiation pattern - Antenna Pattern Plotter',
+      '; name=' + name
+    ];
+    if (step) lines.push('; step=' + (+(+step).toFixed(6)));
+    lines.push('; unit=dB   (level in dBuA)');
+    lines.push('; angle_deg; level_dB');
+    pairs.forEach(function (p) {
+      var v = unit === 'dB' ? p[1] : (p[1] > 0 ? Math.max(DB_FLOOR, 20 * Math.log10(p[1])) : DB_FLOOR);
+      lines.push(+p[0].toFixed(6) + '; ' + (unit === 'dB' ? v : +v.toFixed(2)));
+    });
+    return lines.join('\r\n') + '\r\n';
+  }
+  function safeFileName(s) { s = (s || 'pattern').trim().replace(/[\\/:*?"<>|]+/g, '_'); if (!/\.apn$/i.test(s)) s += '.apn'; return s; }
+
+  // add one or more files to the list
+  function readText(file) {
+    if (file.text) return file.text();
+    return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result)); }; r.onerror = rej; r.readAsText(file); });
+  }
+  function addFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    Promise.all(files.map(function (f) {
+      if (f.size > 2e6) return Promise.resolve({ file: f, err: 'file too large' });
+      return readText(f).then(function (t) {
+        try { return { file: f, mem: parseApn(t, f.name) }; } catch (e) { return { file: f, err: e.message }; }
+      }, function () { return { file: f, err: 'could not be read' }; });
+    })).then(function (results) {
+      var added = 0, dup = 0, errs = [], first = true;
+      results.forEach(function (r) {
+        if (r.err) { errs.push(r.file.name + ': ' + r.err + '.'); return; }
+        if (state.pats.some(function (p) { return sameData(p, r.mem); })) { dup++; return; }
+        addPattern(r.mem, first, true); first = false; added++;
+      });
+      changed();
+      var msg = [];
+      if (added) msg.push('Added ' + added + ' pattern' + (added > 1 ? 's' : '') + '.');
+      if (dup) msg.push(dup + ' file' + (dup > 1 ? 's were' : ' was') + ' already in the list.');
+      setMsg(msg.concat(errs).join('\n'), errs.length ? 'err' : 'ok');
+    });
+  }
+  $('apl-add').addEventListener('click', function () { $('apl-file').value = ''; $('apl-file').click(); });
+  $('apl-file').addEventListener('change', function (e) { addFiles(e.target.files); });
+
+  var app = $('apl'), dragDepth = 0;
+  function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
+  app.addEventListener('dragenter', function (e) { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; app.classList.add('apl-dragging'); });
+  app.addEventListener('dragover', function (e) { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  app.addEventListener('dragleave', function (e) { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) app.classList.remove('apl-dragging'); });
+  app.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); dragDepth = 0; app.classList.remove('apl-dragging');
+    addFiles(e.dataTransfer.files);
+  });
+
+  /* ------------------------------------------------------------ measurement */
+  function findMax(mem) {
+    var bi = 0, i;
+    for (i = 1; i < mem.db.length; i++) if (mem.db[i] > mem.db[bi] + 1e-9) bi = i;
+    var ties = [];
+    for (i = 0; i < mem.db.length; i++) if (i !== bi && Math.abs(mem.db[i] - mem.db[bi]) < 0.005) ties.push(mem.angles[i]);
+    return { angle: mem.angles[bi], level: mem.db[bi], ties: ties };
+  }
+
+  function findCrossing(f, start, dir, thr) {
+    var STEP = 0.05, prev = start;
+    for (var k = 1; k * STEP <= 360; k++) {
+      var a = start + dir * k * STEP;
+      if (f(a) < thr) {
+        var lo = prev, hi = a;
+        for (var j = 0; j < 30; j++) { var mid = (lo + hi) / 2; if (f(mid) < thr) hi = mid; else lo = mid; }
+        return (lo + hi) / 2;
+      }
+      prev = a;
+    }
+    return null;
+  }
+
+  // returns the log entry plus the markers/overlay to show for this pattern
+  function compute(p, type) {
+    var f = p.f, mx = findMax(p);
+    var res = { name: p.name, color: p.color, lines: [], warn: [] }, mk = [], ov = null;
+    if (mx.ties.length) res.warn.push('The same maximum also occurs at ' + mx.ties.map(fmtA).join('°, ') + '°; the first one is used.');
+    if (p.nonPos) res.warn.push(p.nonPos + ' reading(s) of 0 µA or less are plotted at ' + DB_FLOOR + ' dB.');
+    if (type === 'beamwidth') {
+      var thr = mx.level - 3;
+      var lo = findCrossing(f, mx.angle, -1, thr), hi = findCrossing(f, mx.angle, +1, thr);
+      res.title = 'Beamwidth (−3 dB)';
+      if (lo == null || hi == null) {
+        res.big = 'not defined';
+        res.lines.push('The level never drops 3 dB below the maximum (' + fmt(mx.level, 2) + ' dB @ ' + fmtA(mx.angle) + '°).');
+        mk = [mx.angle]; ov = { type: 'gain', max: mx };
+      } else {
+        res.big = fmt(hi - lo, 1) + '°';
+        res.lines.push('−3 dB points: ' + fmtA(lo) + '° and ' + fmtA(hi) + '°');
+        res.lines.push('Maximum ' + fmt(mx.level, 2) + ' dB @ ' + fmtA(mx.angle) + '°, −3 dB level ' + fmt(thr, 2) + ' dB');
+        mk = [lo, hi];
+        ov = { type: 'beamwidth', max: mx, thr: thr, lo: lo, hi: hi };
+      }
+    } else if (type === 'fb') {
+      var back = norm(mx.angle + 180), bl = f(back);
+      res.title = 'Front-to-back ratio';
+      res.big = fmt(mx.level - bl, 2) + ' dB';
+      res.lines.push('Front: ' + fmt(mx.level, 2) + ' dB @ ' + fmtA(mx.angle) + '°');
+      res.lines.push('Back: ' + fmt(bl, 2) + ' dB @ ' + fmtA(back) + '°');
+      mk = [mx.angle, back]; ov = { type: 'fb', max: mx, back: back };
+    } else {
+      res.title = 'Directive gain';
+      res.big = fmt(mx.level, 2) + ' dB';
+      res.lines.push('Max gain ' + fmt(mx.level, 2) + ' dB @ azimuth ' + fmtA(mx.angle) + '°');
+      mk = [mx.angle]; ov = { type: 'gain', max: mx };
+    }
+    return { res: res, markers: mk, overlay: ov };
+  }
+
+  /* ---------------------------------------------------------------- drawing */
+  function niceStep(range) {
+    var c = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50];
+    for (var i = 0; i < c.length; i++) if (range / c[i] <= 10) return c[i];
+    return 100;
+  }
+  function ringLevels() {
+    var lo = state.scaleMin, hi = state.scaleMax, st = niceStep(hi - lo), out = [];
+    for (var L = Math.ceil(lo / st - 1e-9) * st; L <= hi + 1e-9; L += st) out.push(+L.toFixed(6));
+    return out;
+  }
+  function lvT(L) { var t = (L - state.scaleMin) / (state.scaleMax - state.scaleMin); return Math.max(0, Math.min(1, t)); }
+  function lvLabel(L) { return (Math.abs(L - Math.round(L)) < 1e-9 ? String(Math.round(L)) : L.toFixed(1)); }
+
+  function polarGeom(W, H) { var s = Math.min(W, H), pad = s < 480 ? 30 : 42; return { cx: W / 2, cy: H / 2, R: s / 2 - pad, small: s < 480 }; }
+  function pXY(g, a, r) { var t = a * Math.PI / 180; return [g.cx + r * Math.cos(t), g.cy - r * Math.sin(t)]; }
+  function cartGeom(W, H) { var small = W < 560; return { l: small ? 40 : 56, r: W - (small ? 12 : 20), t: 16, b: H - (small ? 34 : 42), small: small }; }
+  function cX(g, a) { return g.l + (a / 360) * (g.r - g.l); }
+  function cY(g, L) { return g.b - lvT(L) * (g.b - g.t); }
+
+  function lineSeg(ctx, x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+  function haloText(ctx, s, x, y, color) {
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.strokeText(s, x, y);
+    ctx.fillStyle = color; ctx.fillText(s, x, y);
+  }
+  function ring(ctx, x, y, color) {
+    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = color; ctx.stroke();
+  }
+  function dot(ctx, x, y, r, color) {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+  }
+  // visible patterns, with the selected one last so it is drawn on top
+  function drawOrder() {
+    var v = state.pats.filter(function (p) { return p.visible; });
+    return v.filter(function (p) { return p.id !== state.activeId; }).concat(v.filter(function (p) { return p.id === state.activeId; }));
+  }
+  function sampleTrace(f) { var pts = []; for (var i = 0; i <= 1440; i++) { var a = i * 0.25; pts.push([a, f(a)]); } return pts; }
+
+  function draw(ctx, W, H, opt) {
+    opt = opt || {};
+    ctx.save();
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (state.plotType === 'polar') drawPolar(ctx, W, H); else drawCart(ctx, W, H);
+    if (opt.legend) drawLegend(ctx);
+    if (!state.pats.length) {
+      ctx.font = (W < 480 ? 12 : 14) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      haloText(ctx, 'No data yet: use Manual Entry or add files', W / 2, state.plotType === 'polar' ? H / 2 + 40 : H / 2, '#6b7280');
+    }
+    ctx.restore();
+  }
+
+  function drawLegend(ctx) {
+    var y = 18; ctx.font = '13px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    state.pats.forEach(function (p) {
+      if (!p.visible) return;
+      ctx.strokeStyle = p.color; ctx.lineWidth = 3; lineSeg(ctx, 12, y, 32, y);
+      haloText(ctx, p.name, 38, y, '#1f2937');
+      y += 20;
+    });
+  }
+
+  function drawPolar(ctx, W, H) {
+    var g = polarGeom(W, H), cx = g.cx, cy = g.cy, R = g.R, a, i;
+    var fs = g.small ? 10 : 11;
+    ctx.lineWidth = 1;
+    for (a = 0; a < 360; a += 10) {
+      var p = pXY(g, a, R); ctx.strokeStyle = a % 30 === 0 ? '#dde1e6' : '#eef0f3'; lineSeg(ctx, cx, cy, p[0], p[1]);
+    }
+    var rings = ringLevels();
+    rings.forEach(function (L) {
+      var r = lvT(L) * R; if (r <= 0.5) return;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = r >= R - 0.5 ? '#9aa3ae' : '#e1e4e8'; ctx.lineWidth = r >= R - 0.5 ? 1.25 : 1; ctx.stroke();
+    });
+    if (rings.length && lvT(rings[rings.length - 1]) < 0.999) { ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.strokeStyle = '#9aa3ae'; ctx.lineWidth = 1.25; ctx.stroke(); }
+    ctx.strokeStyle = '#8ccbd9'; ctx.lineWidth = 1.25;
+    lineSeg(ctx, cx - R, cy, cx + R, cy); lineSeg(ctx, cx, cy - R, cx, cy + R);
+    var labStep = R >= 230 ? 10 : 30;
+    ctx.font = fs + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#6b7280';
+    ctx.strokeStyle = '#9aa3ae'; ctx.lineWidth = 1;
+    for (a = 0; a < 360; a += 10) {
+      var p1 = pXY(g, a, R), p2 = pXY(g, a, R + (a % 30 === 0 ? 6 : 4)); lineSeg(ctx, p1[0], p1[1], p2[0], p2[1]);
+      if (a % labStep === 0) { var q = pXY(g, a, R + (g.small ? 17 : 22)); ctx.fillText(a + '°', q[0], q[1]); }
+    }
+    var o = state.overlay, f = activeF();
+    if (o && f && o.type === 'beamwidth') {
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, R, -o.lo * Math.PI / 180, -o.hi * Math.PI / 180, true); ctx.closePath();
+      ctx.fillStyle = 'rgba(220,38,38,0.07)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, lvT(o.thr) * R, 0, Math.PI * 2);
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = COL.thr; ctx.lineWidth = 1.25; ctx.stroke(); ctx.setLineDash([]);
+    }
+    drawOrder().forEach(function (pt) {
+      var isAct = pt.id === state.activeId;
+      ctx.beginPath();
+      pt.pts.forEach(function (s, j) { var xy = pXY(g, s[0], lvT(s[1]) * R); if (j) ctx.lineTo(xy[0], xy[1]); else ctx.moveTo(xy[0], xy[1]); });
+      ctx.closePath(); ctx.strokeStyle = pt.color; ctx.lineWidth = isAct ? 2.5 : 1.75; ctx.stroke();
+      if (state.showPoints) {
+        for (i = 0; i < pt.angles.length; i++) {
+          var xy = pXY(g, pt.angles[i], lvT(pt.db[i]) * R);
+          ctx.beginPath(); ctx.arc(xy[0], xy[1], isAct ? 2.8 : 2.2, 0, Math.PI * 2); ctx.fillStyle = pt.color; ctx.fill();
+        }
+      }
+    });
+    ctx.font = fs + 'px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    var gap = rings.length > 1 ? (lvT(rings[1]) - lvT(rings[0])) * R : R, last = rings.length - 1;
+    rings.forEach(function (L, j) {
+      if (gap < 24 && (last - j) % 2) return;            // thin out labels on small screens
+      var r = lvT(L) * R; haloText(ctx, lvLabel(L) + ' dB', cx + 4, cy - r - 2, '#6b7280');
+    });
+    if (!f) return;
+    function ray(a2, color, w) { var xy = pXY(g, a2, lvT(f(a2)) * R); ctx.strokeStyle = color; ctx.lineWidth = w; lineSeg(ctx, cx, cy, xy[0], xy[1]); }
+    if (o) {
+      ray(o.max.angle, COL.max, 2.5);
+      if (o.type === 'beamwidth') { ray(o.lo, COL.A, 1.5); ray(o.hi, COL.B, 1.5); }
+      if (o.type === 'fb') ray(o.back, COL.B, 1.5);
+    }
+    var mk = state.markers;
+    if (mk.length === 2 && !(o && o.type === 'beamwidth')) { // angle between two markers (the wedge shows it after a beamwidth run)
+      var a1 = mk[0].angle, dd = wrapDiff(mk[1].angle - a1), rr = Math.max(34, R * 0.3), rad = Math.PI / 180;
+      ctx.beginPath(); ctx.arc(cx, cy, rr, -a1 * rad, -(a1 + dd) * rad, dd > 0);
+      ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.25; ctx.stroke();
+      var lpt = pXY(g, a1 + dd / 2, rr + 13);
+      ctx.font = '600 12px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      haloText(ctx, fmt(Math.abs(dd), 1) + '°', lpt[0], lpt[1], '#334155');
+    }
+    mk.forEach(function (m) {
+      var r = lvT(f(m.angle)) * R, xy = pXY(g, m.angle, r), col = MK_COL[m.i];
+      if (!o) { ctx.setLineDash([4, 4]); ctx.strokeStyle = col; ctx.lineWidth = 1; lineSeg(ctx, cx, cy, xy[0], xy[1]); ctx.setLineDash([]); }
+      dot(ctx, xy[0], xy[1], 5.5, col);
+      var lp = pXY(g, m.angle, r + 15);
+      ctx.font = 'bold 13px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      haloText(ctx, mkLabel(m.i), lp[0], lp[1], col);
+    });
+    if (state.hover != null) {                              // hover guide
+      var ha = state.hover, edge = pXY(g, ha, R);
+      ctx.setLineDash([2, 3]); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1; lineSeg(ctx, cx, cy, edge[0], edge[1]); ctx.setLineDash([]);
+      drawOrder().forEach(function (pt) { var q = pXY(g, ha, lvT(pt.f(ha)) * R); ring(ctx, q[0], q[1], pt.color); });
+    }
+  }
+
+  function drawCart(ctx, W, H) {
+    var g = cartGeom(W, H), a, fs = g.small ? 10 : 11;
+    ctx.lineWidth = 1;
+    for (a = 0; a <= 360; a += 10) { ctx.strokeStyle = a % 30 === 0 ? '#dde1e6' : '#f0f2f4'; var x = Math.round(cX(g, a)) + 0.5; lineSeg(ctx, x, g.t, x, g.b); }
+    var rings = ringLevels();
+    rings.forEach(function (L) { var y = Math.round(cY(g, L)) + 0.5; ctx.strokeStyle = '#e1e4e8'; lineSeg(ctx, g.l, y, g.r, y); });
+    ctx.strokeStyle = '#9aa3ae'; ctx.lineWidth = 1.25; ctx.strokeRect(g.l, g.t, g.r - g.l, g.b - g.t);
+    ctx.font = fs + 'px ' + FONT; ctx.fillStyle = '#6b7280';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    var xs = g.small ? 60 : 30;
+    for (a = 0; a <= 360; a += xs) ctx.fillText(a + '°', cX(g, a), g.b + 6);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    rings.forEach(function (L) { ctx.fillText(lvLabel(L), g.l - 6, cY(g, L)); });
+    ctx.save(); ctx.translate(12, (g.t + g.b) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (!g.small) ctx.fillText('Level (dB)', 0, 0); ctx.restore();
+
+    var o = state.overlay, f = activeF();
+    if (o && f && o.type === 'beamwidth') {
+      ctx.fillStyle = 'rgba(220,38,38,0.07)';
+      var lo = o.lo, hi = o.hi;
+      var bands = lo < 0 ? [[lo + 360, 360], [0, hi]] : hi > 360 ? [[lo, 360], [0, hi - 360]] : [[lo, hi]];
+      bands.forEach(function (b) { ctx.fillRect(cX(g, b[0]), g.t, cX(g, b[1]) - cX(g, b[0]), g.b - g.t); });
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = COL.thr; ctx.lineWidth = 1.25; var ty = cY(g, o.thr); lineSeg(ctx, g.l, ty, g.r, ty); ctx.setLineDash([]);
+    }
+    ctx.save(); ctx.beginPath(); ctx.rect(g.l, g.t - 2, g.r - g.l, g.b - g.t + 4); ctx.clip();
+    drawOrder().forEach(function (pt) {
+      var isAct = pt.id === state.activeId;
+      ctx.beginPath();
+      pt.pts.forEach(function (s, j) { var x2 = cX(g, s[0]), y2 = cY(g, s[1]); if (j) ctx.lineTo(x2, y2); else ctx.moveTo(x2, y2); });
+      ctx.strokeStyle = pt.color; ctx.lineWidth = isAct ? 2.5 : 1.75; ctx.stroke();
+      if (state.showPoints) {
+        for (var i = 0; i < pt.angles.length; i++) {
+          var px = [pt.angles[i]]; if (pt.angles[i] === 0) px.push(360);
+          px.forEach(function (aa) { ctx.beginPath(); ctx.arc(cX(g, aa), cY(g, pt.db[i]), isAct ? 2.8 : 2.2, 0, Math.PI * 2); ctx.fillStyle = pt.color; ctx.fill(); });
+        }
+      }
+    });
+    ctx.restore();
+    if (!f) return;
+    function vline(a2, color, w, dash) {
+      var a3 = norm(a2), xs2 = a3 < 1e-9 ? [0, 360] : [a3];
+      ctx.strokeStyle = color; ctx.lineWidth = w; if (dash) ctx.setLineDash(dash);
+      xs2.forEach(function (aa) { var x2 = cX(g, aa); lineSeg(ctx, x2, g.t, x2, g.b); });
+      ctx.setLineDash([]);
+    }
+    if (o) {
+      vline(o.max.angle, COL.max, 2);
+      if (o.type === 'gain') { ctx.setLineDash([5, 4]); ctx.strokeStyle = COL.max; ctx.lineWidth = 1; var my = cY(g, o.max.level); lineSeg(ctx, g.l, my, g.r, my); ctx.setLineDash([]); }
+    }
+    var mk = state.markers;
+    mk.forEach(function (m) {
+      var x2 = cX(g, norm(m.angle)), y2 = cY(g, f(m.angle)), col = MK_COL[m.i];
+      vline(m.angle, col, 1.25, [4, 4]);
+      dot(ctx, x2, y2, 5.5, col);
+      ctx.font = 'bold 13px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      haloText(ctx, mkLabel(m.i), x2, Math.max(g.t + 30, y2 - 9), col);
+    });
+    if (mk.length === 2) {                                   // angle between two markers, along the top
+      var a1 = mk[0].angle, dd = wrapDiff(mk[1].angle - a1), s0 = Math.min(a1, a1 + dd), s1 = Math.max(a1, a1 + dd);
+      var segs = s0 < 0 ? [[s0 + 360, 360], [0, s1]] : s1 > 360 ? [[s0, 360], [0, s1 - 360]] : [[s0, s1]];
+      var yb = g.t + 9; ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.25;
+      segs.forEach(function (sg) { lineSeg(ctx, cX(g, sg[0]), yb, cX(g, sg[1]), yb); });
+      [a1, a1 + dd].forEach(function (aa) { var x3 = cX(g, norm(aa)); lineSeg(ctx, x3, yb - 4, x3, yb + 4); });
+      var longest = segs.reduce(function (b, sg) { return (sg[1] - sg[0]) > (b[1] - b[0]) ? sg : b; });
+      ctx.font = '600 12px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      haloText(ctx, fmt(Math.abs(dd), 1) + '°', cX(g, (longest[0] + longest[1]) / 2), yb + 3, '#334155');
+    }
+    if (state.hover != null) {
+      var ha = state.hover;
+      vline(ha, '#94a3b8', 1, [2, 3]);
+      drawOrder().forEach(function (pt) { ring(ctx, cX(g, ha), cY(g, pt.f(ha)), pt.color); });
+    }
+  }
+
+  /* ------------------------------------------------------------ screen plot */
+  var canvas = $('apl-canvas'), wrap = $('apl-wrap'), cssW = 0, cssH = 0;
+  function resize() {
+    var r = wrap.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    cssW = Math.max(200, r.width); cssH = Math.max(150, r.height);
+    canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+    render();
+  }
+  function render() {
+    if (!cssW) return;
+    var ctx = canvas.getContext('2d'), dpr = canvas.width / cssW;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw(ctx, cssW, cssH);
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap); else window.addEventListener('resize', resize);
+
+  function pointerAngle(x, y) {
+    if (state.plotType === 'polar') { var g = polarGeom(cssW, cssH); return norm(Math.atan2(g.cy - y, x - g.cx) * 180 / Math.PI); }
+    var c = cartGeom(cssW, cssH); return Math.max(0, Math.min(360, (x - c.l) / (c.r - c.l) * 360));
+  }
+  function markerXY(m) {
+    var f = activeF(); if (!f) return null;
+    if (state.plotType === 'polar') { var g = polarGeom(cssW, cssH); return pXY(g, m.angle, lvT(f(m.angle)) * g.R); }
+    var cg = cartGeom(cssW, cssH); return [cX(cg, norm(m.angle)), cY(cg, f(m.angle))];
+  }
+  function nearMarker(p) {
+    var best = null, bd = 14;
+    state.markers.forEach(function (m) { var q = markerXY(m); if (!q) return; var d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = m; } });
+    return best;
+  }
+  // snap to a measured angle of the selected pattern when the pointer is close to it (Alt switches this off)
+  function snap(a, e) {
+    var p = activePat(); if (!p || e.altKey) return { a: a, snapped: false };
+    var best = null, bd = SNAP_DEG;
+    p.angles.forEach(function (x) { var d = Math.abs(wrapDiff(a - x)); if (d <= bd) { bd = d; best = x; } });
+    return best == null ? { a: a, snapped: false } : { a: best, snapped: true };
+  }
+  function localXY(e) { var r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+
+  var drag = null;
+  canvas.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0) return;
+    if (!activePat()) { setMsg('Add a pattern first: use Manual Entry or add files.', 'err'); return; }
+    var p = localXY(e), m = nearMarker(p);
+    if (!m) {
+      m = newMarker(snap(pointerAngle(p[0], p[1]), e).a);
+      if (!m) { setMsg('You can place up to ' + MAX_MK + ' markers. Remove one first.', 'err'); return; }
+      markersChanged(true);
+    }
+    drag = m;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    var p = localXY(e), s = snap(pointerAngle(p[0], p[1]), e);
+    if (drag && Math.abs(wrapDiff(s.a - drag.angle)) > 1e-9) { drag.angle = norm(s.a); markersChanged(true); }
+    setHover(s, p);
+  });
+  canvas.addEventListener('pointerup', function (e) { drag = null; if (e.pointerType !== 'mouse') setHover(null); });
+  canvas.addEventListener('pointercancel', function () { drag = null; setHover(null); });
+  canvas.addEventListener('pointerleave', function () { if (!drag) setHover(null); });
+  canvas.addEventListener('dblclick', function (e) { var m = nearMarker(localXY(e)); if (m) removeMarker(m); });
+  canvas.addEventListener('contextmenu', function (e) { var m = nearMarker(localXY(e)); if (m) { e.preventDefault(); removeMarker(m); } });
+
+  function setHover(s, p) {
+    var tip = $('apl-tip');
+    state.hover = s && state.pats.length ? s.a : null;
+    if (state.hover == null) { tip.hidden = true; render(); return; }
+    var ap = activePat(), list = drawOrder().reverse();
+    var h = '<b>' + fmtA(s.a) + '°</b>' + (s.snapped ? '<span class="m">measured</span>' : '');
+    list.forEach(function (pt) {
+      h += '<div class="r' + (pt === ap ? ' act' : '') + '"><i style="background:' + pt.color + '"></i>' + esc(pt.name) +
+           '<span class="v">' + fmt(pt.f(s.a), 2) + ' dB</span></div>';
+    });
+    tip.innerHTML = h; tip.hidden = false;
+    var w = tip.offsetWidth, ht = tip.offsetHeight, x = p[0] + 16, y = p[1] + 16;
+    if (x + w > cssW - 2) x = p[0] - 16 - w;
+    if (y + ht > cssH - 2) y = p[1] - 16 - ht;
+    tip.style.transform = 'translate(' + Math.max(0, x) + 'px,' + Math.max(0, y) + 'px)';
+    render();
+  }
+
+  /* -------------------------------------------------------------- UI glue */
+  function setMsg(text, kind) { var m = $('apl-msg'); m.textContent = text || ''; m.className = 'apl-msg' + (kind ? ' ' + kind : ''); }
+
+  function mkLabel(i) { return String.fromCharCode(65 + i); }
+  function newMarker(angle) {
+    var used = state.markers.map(function (m) { return m.i; }), i = 0;
+    while (i < MAX_MK && used.indexOf(i) >= 0) i++;
+    if (i >= MAX_MK) return null;
+    var m = { i: i, angle: norm(angle) };
+    state.markers.push(m); state.markers.sort(function (a, b) { return a.i - b.i; });
+    return m;
+  }
+  function setMarkers(angles) { state.markers = angles.map(function (a, i) { return { i: i, angle: norm(a) }; }); }
+  function removeMarker(m) { state.markers = state.markers.filter(function (x) { return x !== m; }); markersChanged(true); }
+  function markersChanged(fromUser) { if (fromUser) state.overlay = null; updateMarkersUI(); render(); }
+
+  function updateMarkersUI() {
+    var box = $('apl-mk'), f = activeF(), mk = state.markers;
+    $('apl-mkclr').hidden = !mk.length;
+    if (!mk.length) {
+      box.dataset.sig = '';
+      box.innerHTML = '<p class="apl-hint">Hover over the plot to read values. Click to drop a marker, drag it to move it, double-click it to remove it.</p>';
+      return;
+    }
+    var sig = mk.map(function (m) { return m.i; }).join(',');
+    if (box.dataset.sig !== sig) {
+      var h = '<table class="apl-mk"><thead><tr><th></th><th>Angle (°)</th><th>Level (dB)</th><th>Δθ</th><th>ΔL</th><th></th></tr></thead><tbody>';
+      mk.forEach(function (m) {
+        var L = mkLabel(m.i);
+        h += '<tr data-i="' + m.i + '"><th style="color:' + MK_COL[m.i] + '">' + L + '</th>' +
+             '<td><input inputmode="decimal" autocomplete="off" aria-label="Angle of marker ' + L + '"></td>' +
+             '<td class="lv"></td><td class="d da"></td><td class="d dl"></td>' +
+             '<td><button type="button" class="apl-ib" data-rm title="Remove marker ' + L + '" aria-label="Remove marker ' + L + '">' + ICON.remove + '</button></td></tr>';
+      });
+      box.innerHTML = h + '</tbody></table><p class="apl-hint" id="apl-mkref"></p>';
+      box.dataset.sig = sig;
+    }
+    var ref = mk[0], refL = f ? f(ref.angle) : null;
+    $('apl-mkref').textContent = mk.length > 1 ? 'Δθ and ΔL are measured from marker ' + mkLabel(ref.i) + '.' : 'Click elsewhere on the plot to add a second marker.';
+    mk.forEach(function (m) {
+      var tr = box.querySelector('tr[data-i="' + m.i + '"]'), inp = tr.querySelector('input');
+      if (document.activeElement !== inp) inp.value = fmtA(m.angle);
+      var L = f ? f(m.angle) : null;
+      tr.querySelector('.lv').textContent = L == null ? '—' : fmt(L, 2);
+      tr.querySelector('.da').textContent = m === ref ? '' : sfmt(wrapDiff(m.angle - ref.angle), 1) + '°';
+      tr.querySelector('.dl').textContent = m === ref || L == null ? '' : sfmt(L - refL, 2);
+    });
+  }
+
+  function dataRange() {
+    var lo = Infinity, hi = -Infinity;
+    state.pats.forEach(function (p) { p.db.forEach(function (v) { if (v < lo) lo = v; if (v > hi) hi = v; }); });
+    return isFinite(lo) ? [lo, hi] : null;
+  }
+  function setScale(lo, hi) {
+    state.scaleMin = lo; state.scaleMax = hi;
+    $('apl-smin').value = lvLabel(lo); $('apl-smax').value = lvLabel(hi);
+  }
+  function ensureScaleFits() {
+    var r = dataRange(); if (!r) return;
+    var lo = state.scaleMin, hi = state.scaleMax;
+    if (r[1] > hi) hi = Math.ceil(r[1] / 5 - 1e-9) * 5;
+    if (r[1] <= lo) lo = Math.max(DB_FLOOR, Math.floor((r[1] - 30) / 5) * 5);
+    if (lo !== state.scaleMin || hi !== state.scaleMax) setScale(lo, hi);
+  }
+
+  function seg(id, onPick) {
+    $(id).addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; segSet(id, b.dataset.v); onPick(b.dataset.v); });
+  }
+  function segSet(id, v) { Array.prototype.forEach.call($(id).querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === v)); }); }
+
+  seg('apl-ptype', function (v) { state.plotType = v; wrap.classList.toggle('cart', v === 'cart'); resize(); });
+  seg('apl-interp', function (v) {
+    state.interp = v; state.pats.forEach(refreshPat);
+    state.overlay = null; updateMarkersUI(); render();
+  });
+  $('apl-pts').addEventListener('change', function (e) { state.showPoints = e.target.checked; render(); });
+
+  function applyScaleInputs() {
+    var lo = parseNum($('apl-smin').value), hi = parseNum($('apl-smax').value);
+    if (lo == null || hi == null || isNaN(lo) || isNaN(hi) || hi - lo < 1) { setScale(state.scaleMin, state.scaleMax); return; }
+    setScale(lo, hi); render();
+  }
+  ['apl-smin', 'apl-smax'].forEach(function (id) {
+    $(id).addEventListener('change', applyScaleInputs);
+    $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') applyScaleInputs(); });
+  });
+  $('apl-sfit').addEventListener('click', function () {
+    var r = dataRange(); if (!r) return;
+    var lo = Math.max(DB_FLOOR, Math.floor(r[0] / 5) * 5), hi = Math.ceil(r[1] / 5 - 1e-9) * 5;
+    if (hi - lo < 10) lo = hi - 10;
+    setScale(lo, hi); render();
+  });
+  $('apl-sreset').addEventListener('click', function () { setScale(0, 40); ensureScaleFits(); render(); });
+
+  function markerOfRow(el) { var i = Number(el.closest('tr').dataset.i); return state.markers.filter(function (m) { return m.i === i; })[0]; }
+  function applyMarkerInput(inp) {
+    var m = markerOfRow(inp); if (!m) return;
+    var v = parseNum(inp.value);
+    if (v == null || isNaN(v)) { inp.value = fmtA(m.angle); return; }
+    m.angle = norm(v); markersChanged(true);
+  }
+  $('apl-mk').addEventListener('click', function (e) { var b = e.target.closest('[data-rm]'); if (b) { var m = markerOfRow(b); if (m) removeMarker(m); } });
+  $('apl-mk').addEventListener('change', function (e) { if (e.target.tagName === 'INPUT') applyMarkerInput(e.target); });
+  $('apl-mk').addEventListener('keydown', function (e) {
+    var inp = e.target; if (inp.tagName !== 'INPUT') return;
+    if (e.key === 'Enter') { applyMarkerInput(inp); inp.select(); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      var m = markerOfRow(inp); if (!m) return;
+      m.angle = norm(m.angle + (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1));
+      inp.value = fmtA(m.angle); markersChanged(true);
+    }
+  });
+  $('apl-mk').addEventListener('focusout', function () { setTimeout(updateMarkersUI, 0); });
+  $('apl-mkclr').addEventListener('click', function () { state.markers = []; state.overlay = null; updateMarkersUI(); render(); });
+
+  // auto-measure
+  function runMeasure(all) {
+    var type = $('apl-measure').value;
+    if (!type) { $('apl-measure').focus(); return; }
+    var targets = all ? state.pats.filter(function (p) { return p.visible; }) : (activePat() ? [activePat()] : []);
+    if (!targets.length) { addLog({ error: all ? 'There are no visible patterns.' : 'Add a pattern first: use Manual Entry or add files.' }); return; }
+    targets.forEach(function (p) {
+      var r = compute(p, type);
+      state.log.push(r.res);
+      if (p.id === state.activeId) { setMarkers(r.markers); state.overlay = r.overlay; }
+    });
+    renderLog(); updateMarkersUI(); render();
+  }
+  $('apl-measure').addEventListener('change', function () { runMeasure(false); });
+  $('apl-run').addEventListener('click', function () { runMeasure(false); });
+  $('apl-runall').addEventListener('click', function () { runMeasure(true); });
+
+  function addLog(entry) { state.log.push(entry); renderLog(); }
+  function renderLog() {
+    var el = $('apl-log'); el.innerHTML = '';
+    if (!state.log.length) { el.innerHTML = '<div class="empty">Results appear here.</div>'; return; }
+    state.log.forEach(function (r) {
+      var d = document.createElement('div'); d.className = 'apl-entry';
+      if (r.error) d.innerHTML = '<div class="warn">' + esc(r.error) + '</div>';
+      else d.innerHTML = '<div class="t"><i style="background:' + r.color + '"></i>' + esc(r.title) + ' · ' + esc(r.name) + '</div>' +
+        '<div class="big">' + esc(r.big) + '</div>' +
+        r.lines.map(function (l) { return '<div class="l">' + esc(l) + '</div>'; }).join('') +
+        r.warn.map(function (l) { return '<div class="warn">' + esc(l) + '</div>'; }).join('');
+      el.appendChild(d);
+    });
+    el.scrollTop = el.scrollHeight;
+  }
+  function logText() {
+    return state.log.filter(function (r) { return !r.error; }).map(function (r) {
+      return r.title + ' (' + r.name + '): ' + r.big + '\n  ' + r.lines.join('\n  ');
+    }).join('\n\n');
+  }
+  $('apl-logclr').addEventListener('click', function () { state.log = []; renderLog(); });
+
+  /* ---------------------------------------------------------- manual entry */
+  var entry = { angles: [], values: [] };
+  var dlgEntry = $('apl-entry'), grid = $('apl-egrid');
+  function eUnit() { var r = dlgEntry.querySelector('input[name="apl-e-unit"]:checked'); return r ? r.value : 'uA'; }
+  function setEUnit(u) { var r = dlgEntry.querySelector('input[name="apl-e-unit"][value="' + u + '"]'); if (r) r.checked = true; }
+  function eStatus(text, err) { var s = $('apl-estatus'); s.textContent = text; s.className = 'apl-estatus' + (err ? ' err' : ''); }
+  function angleKey(a) { return (Math.round(a * 1e6) / 1e6).toString(); }
+
+  function makeTable(step, keepValues) {
+    var old = {};
+    if (keepValues) entry.angles.forEach(function (a, i) { old[angleKey(a)] = entry.values[i]; });
+    entry.step = step; entry.angles = []; entry.values = [];
+    for (var i = 0; i * step < 360 - 1e-9; i++) { var a = Math.round(i * step * 1e6) / 1e6; entry.angles.push(a); entry.values.push(old[angleKey(a)] || ''); }
+    buildGrid(); saveDraft();
+  }
+  function buildGrid() {
+    grid.innerHTML = '';
+    entry.angles.forEach(function (a, i) {
+      var item = document.createElement('div'); item.className = 'apl-eitem';
+      var id = 'apl-ev' + i;
+      item.innerHTML = '<label for="' + id + '">' + (+a.toFixed(3)) + '°</label><input id="' + id + '" data-i="' + i + '" inputmode="decimal" autocomplete="off">';
+      item.querySelector('input').value = entry.values[i]; grid.appendChild(item);
+    });
+    validateAll();
+  }
+  function validateOne(inp) {
+    var v = parseNum(inp.value), bad = v != null && (isNaN(v) || (eUnit() === 'uA' && v < 0));
+    inp.classList.toggle('bad', !!bad); inp.classList.toggle('filled', v != null && !bad);
+    return { empty: v == null, bad: !!bad };
+  }
+  function validateAll() {
+    var filled = 0, bad = 0;
+    Array.prototype.forEach.call(grid.querySelectorAll('input'), function (inp) { var r = validateOne(inp); if (r.bad) bad++; else if (!r.empty) filled++; });
+    var n = entry.angles.length;
+    eStatus(filled + ' of ' + n + ' angles filled' + (bad ? ' · ' + bad + ' invalid value' + (bad > 1 ? 's' : '') : ''), bad > 0);
+    return { filled: filled, bad: bad, n: n };
+  }
+  function saveDraft() {
+    store('apl-draft-v1', { name: $('apl-e-name').value, step: entry.step, unit: eUnit(), angles: entry.angles, values: entry.values });
+  }
+  grid.addEventListener('input', function (e) {
+    var inp = e.target; if (!inp.dataset.i) return;
+    entry.values[+inp.dataset.i] = inp.value; validateAll(); saveDraft();
+  });
+  grid.addEventListener('keydown', function (e) {
+    var inp = e.target; if (!inp.dataset.i) return;
+    var i = +inp.dataset.i, inputs = grid.querySelectorAll('input');
+    if (e.key === 'Enter' || (e.key === 'ArrowDown' && !e.altKey)) {
+      e.preventDefault();
+      var next = inputs[e.shiftKey && e.key === 'Enter' ? i - 1 : i + 1];
+      if (next) { next.focus(); next.select(); } else if (e.key === 'Enter') $('apl-e-add').focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault(); var prev = inputs[i - 1]; if (prev) { prev.focus(); prev.select(); }
+    }
+  });
+  grid.addEventListener('paste', function (e) {
+    var inp = e.target; if (!inp.dataset.i) return;
+    var text = (e.clipboardData || window.clipboardData).getData('text');
+    var parts = text.split(/[\r\n\t;]+|\s+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (parts.length < 2) return;
+    e.preventDefault();
+    var inputs = grid.querySelectorAll('input'), i = +inp.dataset.i;
+    parts.forEach(function (p, j) { var t = inputs[i + j]; if (t) { t.value = p; entry.values[i + j] = p; } });
+    var last = inputs[Math.min(inputs.length - 1, i + parts.length)]; if (last) last.focus();
+    validateAll(); saveDraft();
+    if (i + parts.length > inputs.length) eStatus((i + parts.length - inputs.length) + ' pasted value(s) did not fit in the table.', true);
+  });
+  $('apl-e-make').addEventListener('click', function () {
+    var s = parseNum($('apl-e-step').value);
+    if (s == null || isNaN(s) || s < 0.5 || s > 180) { eStatus('Enter an angle step between 0.5° and 180°.', true); return; }
+    makeTable(s, true);
+    var first = grid.querySelector('input'); if (first) first.focus();
+  });
+  $('apl-e-step').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('apl-e-make').click(); } });
+  $('apl-e-name').addEventListener('input', saveDraft);
+  Array.prototype.forEach.call(dlgEntry.querySelectorAll('input[name="apl-e-unit"]'), function (r) { r.addEventListener('change', function () { validateAll(); saveDraft(); }); });
+  $('apl-e-clear').addEventListener('click', function () {
+    entry.values = entry.values.map(function () { return ''; }); buildGrid(); saveDraft();
+    var first = grid.querySelector('input'); if (first) first.focus();
+  });
+
+  function collectEntry() {
+    var st = validateAll();
+    if (st.bad) { eStatus('Fix the highlighted values first (use numbers; readings cannot be negative).', true); return null; }
+    if (st.filled < 3) { eStatus('Enter at least 3 values.', true); return null; }
+    var pairs = [];
+    entry.angles.forEach(function (a, i) { var v = parseNum(entry.values[i]); if (v != null && !isNaN(v)) pairs.push([a, v]); });
+    return { name: ($('apl-e-name').value || '').trim() || 'pattern', unit: eUnit(), step: entry.step, pairs: pairs, skipped: st.n - st.filled };
+  }
+  function skippedNote(d) { return d.skipped ? ' (' + d.skipped + ' empty angle' + (d.skipped > 1 ? 's' : '') + ' skipped)' : ''; }
+  $('apl-e-save').addEventListener('click', function () {
+    var d = collectEntry(); if (!d) return;
+    var fn = safeFileName(d.name);
+    download(fn, serialize(d.name, d.unit, d.step, d.pairs), 'text/plain');
+    eStatus('Saved as “' + fn + '” (levels in dB)' + skippedNote(d) + '.');
+  });
+  $('apl-e-add').addEventListener('click', function () {
+    var d = collectEntry(); if (!d) return;
+    var mem = makeMem(d.name, d.unit, d.pairs, d.step);
+    if (state.editId != null && getPat(state.editId)) { updatePattern(state.editId, mem); setMsg('Updated “' + d.name + '”' + skippedNote(d) + '.', 'ok'); }
+    else { addPattern(mem, true); setMsg('Added “' + d.name + '”' + skippedNote(d) + '.', 'ok'); }
+    closeDialog(dlgEntry);
+  });
+  $('apl-e-new').addEventListener('click', function () {
+    var d = collectEntry(); if (!d) return;
+    addPattern(makeMem(d.name, d.unit, d.pairs, d.step), true);
+    setMsg('Added “' + d.name + '”' + skippedNote(d) + '.', 'ok');
+    closeDialog(dlgEntry);
+  });
+
+  function entryFromMem(mem) {
+    var step = mem.step;
+    if (!step || step <= 0) {
+      var diffs = []; for (var i = 1; i < mem.angles.length; i++) diffs.push(mem.angles[i] - mem.angles[i - 1]);
+      step = Math.min.apply(null, diffs.concat([360 / mem.angles.length]));
+    }
+    step = Math.round(step * 1e6) / 1e6;
+    $('apl-e-name').value = mem.name; $('apl-e-step').value = String(step); setEUnit(mem.unit);
+    entry.values = []; entry.angles = [];
+    makeTable(step, false);
+    var idx = {}, misfit = 0;
+    entry.angles.forEach(function (a, i) { idx[angleKey(a)] = i; });
+    mem.angles.forEach(function (a, j) { var i = idx[angleKey(a)]; if (i == null) misfit++; else entry.values[i] = String(mem.raw[j]); });
+    buildGrid(); saveDraft();
+    if (misfit) eStatus(misfit + ' point(s) did not match the ' + step + '° grid and were left out.', true);
+  }
+
+  function openEntry(p) {
+    state.editId = p ? p.id : null;
+    if (p) entryFromMem(p);
+    $('apl-entry-title').textContent = p ? 'Edit pattern' : 'Manual Entry';
+    $('apl-e-add').textContent = p ? 'Update pattern' : 'Add to plot';
+    $('apl-e-new').hidden = !p;
+    openDialog(dlgEntry);
+    var inputs = Array.prototype.slice.call(grid.querySelectorAll('input'));
+    var target = inputs.filter(function (i) { return i.value === ''; })[0] || inputs[0];
+    if (target) setTimeout(function () { target.focus(); }, 30);
+  }
+  $('apl-manual').addEventListener('click', function () { openEntry(null); });
+
+  /* ------------------------------------------------------- dialogs & misc */
+  Array.prototype.forEach.call(document.querySelectorAll('.apl-dialog [data-close]'), function (b) {
+    b.addEventListener('click', function () { closeDialog(b.closest('dialog')); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.apl-dialog'), function (d) {
+    d.addEventListener('click', function (e) { if (e.target === d) closeDialog(d); });   // click on backdrop
+  });
+
+  function renderImage(scale) {
+    var W = state.plotType === 'polar' ? 900 : 1200, H = state.plotType === 'polar' ? 900 : 750;
+    var c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
+    var ctx = c.getContext('2d'); ctx.scale(scale, scale);
+    draw(ctx, W, H, { legend: true });
+    return c;
+  }
+  $('apl-png').addEventListener('click', function () {
+    var ap = activePat(), vis = state.pats.filter(function (p) { return p.visible; });
+    var name = vis.length === 1 ? vis[0].name : vis.length > 1 ? 'patterns' : (ap ? ap.name : 'pattern');
+    renderImage(2).toBlob(function (b) { if (b) download(name.replace(/[\\/:*?"<>|]+/g, '_') + '.png', b); }, 'image/png');
+  });
+
+  function preparePrint() {
+    $('apl-pimg').src = renderImage(2).toDataURL('image/png');
+    var meta = ['<div>Name(s): ……………………………………</div>', '<div>Date: ' + esc(new Date().toLocaleDateString()) + '</div>'];
+    state.pats.forEach(function (p) {
+      if (p.visible) meta.push('<div>Pattern: ' + esc(p.name) + ' (' + p.angles.length + ' points' + (p.step ? ', step ' + (+(+p.step).toFixed(3)) + '°' : '') + ')</div>');
+    });
+    $('apl-pmeta').innerHTML = meta.join('');
+    var ap = activePat(), rows = '', ref = state.markers[0];
+    if (ap) state.markers.forEach(function (m) {
+      rows += '<tr><th>' + mkLabel(m.i) + '</th><td>' + fmtA(m.angle) + '°</td><td>' + fmt(ap.f(m.angle), 2) + ' dB</td><td>' +
+        (m === ref ? '' : sfmt(wrapDiff(m.angle - ref.angle), 1) + '°') + '</td><td>' + (m === ref ? '' : sfmt(ap.f(m.angle) - ap.f(ref.angle), 2) + ' dB') + '</td></tr>';
+    });
+    $('apl-pcur').innerHTML = rows ? '<table><tr><th>Marker (' + esc(ap.name) + ')</th><th>Angle</th><th>Level</th><th>Δθ</th><th>ΔL</th></tr>' + rows + '</table>' : '';
+    $('apl-plog').textContent = logText();
+  }
+  window.addEventListener('beforeprint', preparePrint);
+  $('apl-print').addEventListener('click', function () {
+    preparePrint();
+    var img = $('apl-pimg');
+    var go = function () { window.print(); };
+    if (img.decode) img.decode().then(go, go); else setTimeout(go, 100);
+  });
+
+  /* -------------------------------------------------------------- startup */
+  (function restore() {
+    var d = recall('apl-draft-v1');
+    if (d && Array.isArray(d.angles) && d.angles.length && Array.isArray(d.values)) {
+      $('apl-e-name').value = d.name || 'Exp3_YU5efd'; $('apl-e-step').value = String(d.step || 10); setEUnit(d.unit === 'dB' ? 'dB' : 'uA');
+      entry.step = d.step || 10; entry.angles = d.angles; entry.values = d.values.map(function (v) { return v == null ? '' : String(v); });
+      buildGrid();
+      if (entry.values.some(function (v) { return v !== ''; })) eStatus('Values restored from your previous visit. Use “Clear values” to start over.');
+    } else makeTable(10, false);
+
+    var s = recall('apl-patterns-v1');
+    if (s && Array.isArray(s.pats)) {
+      s.pats.forEach(function (q, i) {
+        if (!q || !Array.isArray(q.angles) || !Array.isArray(q.raw)) return;
+        var mem = makeMem(q.name, q.unit === 'dB' ? 'dB' : 'uA', q.angles.map(function (a, j) { return [a, q.raw[j]]; }), q.step);
+        if (!mem.angles.length) return;
+        mem.color = PALETTE.indexOf(q.color) >= 0 ? q.color : null; mem.visible = q.visible !== false;
+        addPattern(mem, i === s.active, true);
+      });
+      if (state.pats.length) setMsg('Restored ' + state.pats.length + ' pattern' + (state.pats.length > 1 ? 's' : '') + ' from your previous visit.');
+    }
+    ensureScaleFits(); renderList(); updateMarkersUI(); resize();
+  })();
+
+  // small hook for automated checks
+  window.AntennaPatternPlotter = { state: state, parseApn: parseApn, makeMem: makeMem, addPattern: addPattern, compute: compute, render: render };
+})();
+</script>
+</body>
+</html>
