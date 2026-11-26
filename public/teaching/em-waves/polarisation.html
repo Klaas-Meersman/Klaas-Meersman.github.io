@@ -1,42 +1,54 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Polarisation from γ and φ</title><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polarisation Viewer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap">
 <style>
-/* Layout: one dark blackboard (3Blue1Brown style, single theme on purpose).
-   3D wave left, end-on phasor view right, controls, then the γ–φ map and a live readout. */
+/* Light card layout, matching the Antenna Pattern Plotter (same greys, cards, buttons and teal accent).
+   3D wave left, end-on phasor view right, controls, then the γ–φ map and a live readout.
+   STIX Two is kept only for mathematics. */
 :root{
-  color-scheme: dark;
-  --bg:#101318; --panel:#161A20; --raise:#1F242C; --line:#2A313B; --ink:#ECEAE4; --muted:#949CA8; --faint:#5A626E;
-  --ex:#58C4DD; --ey:#FC6255; --e:#FFE45C; --gamma:#83C167; --phi:#D98BEA; --rh:#F0AC5F; --lh:#5CD0B3;
+  color-scheme: light;
+  --bg:#f4f5f7; --panel:#ffffff; --raise:#ffffff; --line:#e3e6ea; --edge:#cfd4da;
+  --ink:#1f2937; --muted:#6b7280; --faint:#8a919b;
+  --accent:#0f766e; --accent-soft:#e3f1ef;
+  --ex:#2563eb; --ey:#dc2626; --e:#ca8a04; --e-ink:#a16207; --gamma:#15803d; --phi:#7c3aed; --rh:#c2410c; --lh:#0e7490;
   --f-math:"STIX Two Text","Cambria Math","Times New Roman",serif;
-  --f-ui:"Source Sans 3","Segoe UI",system-ui,sans-serif;
-  --f-num:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --f-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
-body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-ui)}
-.wrap{max-width:1320px;margin:0 auto;padding-inline:20px;padding-block:28px 56px;display:grid;gap:18px}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;background:var(--bg)}
+body{color:var(--ink);font:14px/1.45 var(--f-ui)}
+button,input,select{font:inherit;color:inherit}
+img{max-width:100%}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+
+.wrap{max-width:1260px;margin:0 auto;padding:22px 20px 32px;display:grid;gap:16px}
 i.m,.m i{font-family:var(--f-math);font-style:italic}
 /* vectors: an arrow over the letter (E, 1x, 1y) */
 b.vec{position:relative;display:inline-block;line-height:1}
 b.vec::before{content:"\2192";position:absolute;left:50%;top:-.6em;transform:translateX(-50%) scaleX(.9);
   font:400 .66em/1 var(--f-math);font-style:normal;pointer-events:none}
-.cx{color:var(--ex)} .cy{color:var(--ey)} .ce{color:var(--e)} .cg{color:var(--gamma)} .cp{color:var(--phi)} .crh{color:var(--rh)} .clh{color:var(--lh)}
+.cx{color:var(--ex)} .cy{color:var(--ey)} .ce{color:var(--e-ink)} .cg{color:var(--gamma)} .cp{color:var(--phi)} .crh{color:var(--rh)} .clh{color:var(--lh)}
 
 /* header */
-.top{display:grid;gap:8px;max-width:980px}
-.eyebrow{font:600 12px/1 var(--f-ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-h1{margin:0;font:400 clamp(30px,4.4vw,46px)/1.1 var(--f-math);text-wrap:balance;letter-spacing:-.01em}
-h1 i{font-style:italic}
-.formula{margin:4px 0 0;font:clamp(19px,2.3vw,25px)/1.5 var(--f-math);overflow-x:auto;white-space:nowrap;padding-block:4px}
+.top h1{margin:0 0 2px;font-size:22px;letter-spacing:-.01em}
+.formula{margin:0;font:18px/1.5 var(--f-math);overflow-x:auto;white-space:nowrap;padding-block:2px}
 .formula b{font-weight:600}
 .formula sup{font-size:.62em}
 .formula sub{font-size:.62em}
-.lede{margin:0;color:var(--muted);max-width:68ch}
+.lede{margin:0;color:var(--muted)}
 
 /* cards */
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin:0;min-width:0}
-.cardhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 14px;border-bottom:1px solid var(--line)}
-.tag{font:600 13px/1.2 var(--f-ui);letter-spacing:.08em;text-transform:uppercase}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:0;min-width:0}
+figure.card{padding:12px}
+.cardhead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:2px 2px 10px;min-height:32px}
+.tag{margin:0;font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .hint{font-size:13px;color:var(--muted)}
 .cardhead .seg{margin-left:auto}
 .canvasbox{position:relative}
@@ -45,112 +57,123 @@ canvas{display:block;width:100%;height:auto}
 #c3d:active{cursor:grabbing}
 #cxy{aspect-ratio:1/1}
 #cmap{aspect-ratio:16/8.4;cursor:crosshair;touch-action:none}
-figcaption{padding:10px 14px 12px;font-size:14px;color:var(--muted);border-top:1px solid var(--line)}
+figcaption{padding:8px 4px 0;font-size:13px;color:var(--muted)}
+figcaption.under{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:space-between}
 .legend{display:flex;flex-wrap:wrap;gap:4px 18px}
-.legend span{white-space:nowrap}
-.legend .m{font-size:16px}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.legend>span{white-space:nowrap}
+.legend .m{font-size:15px}
+.dot{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:7px;vertical-align:.3em}
 
-.caption{position:absolute;left:12px;top:12px;right:12px;max-width:560px;padding:8px 12px;border-radius:6px;
-  background:rgba(16,19,24,.82);font:17px/1.4 var(--f-math);opacity:0;transition:opacity .35s;pointer-events:none}
+.caption{position:absolute;left:10px;top:10px;right:10px;max-width:560px;padding:8px 12px;border-radius:8px;
+  background:rgba(255,255,255,.95);border:1px solid var(--line);box-shadow:0 4px 14px rgba(15,23,42,.1);
+  font:16px/1.4 var(--f-math);opacity:0;transition:opacity .35s;pointer-events:none}
 .caption.on{opacity:1}
 
-.stage{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;align-items:start}
-.lower{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;align-items:start}
+.stage{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+.lower{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
 
 /* controls */
-.controls{display:grid;gap:14px;padding:16px}
-.sliders{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px}
-.ctl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 14px}
-.ctl label{font-size:14px;color:var(--muted)}
-.ctl label>i{font-size:22px;color:var(--ink);margin-right:6px}
-.ctl output{justify-self:end;font:500 15px var(--f-num);font-variant-numeric:tabular-nums}
-.ctl input{grid-column:1/-1;width:100%;margin:0;height:26px}
+.controls{display:grid;gap:12px;padding:12px 14px 14px}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:12px 28px}
+.ctl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 12px}
+.ctl label{font-size:13px;color:var(--muted)}
+.ctl label>i{font-family:var(--f-math);font-style:italic;font-size:20px;color:var(--ink);margin-right:6px}
+.ctl output{justify-self:end;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.ctl input{grid-column:1/-1;width:100%;margin:0;height:24px}
 .ctl.gamma input{accent-color:var(--gamma)} .ctl.gamma output,.ctl.gamma label>i{color:var(--gamma)}
 .ctl.phi input{accent-color:var(--phi)} .ctl.phi output,.ctl.phi label>i{color:var(--phi)}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.row .lbl{font:600 12px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:4px}
-.btn{display:inline-flex;align-items:center;gap:8px;background:var(--raise);border:1px solid var(--line);color:var(--ink);
-  border-radius:6px;padding:6px 11px;font:600 14px/1.2 var(--f-ui);cursor:pointer}
-.btn:hover{border-color:var(--faint)}
-.btn:focus-visible,input:focus-visible{outline:2px solid var(--e);outline-offset:2px}
-.btn[aria-pressed="true"]{border-color:var(--e);color:var(--e)}
-.btn.primary{border-color:var(--e);color:var(--e)}
-.btn svg{flex:none}
-.btn .sub{font:400 12px var(--f-math);color:var(--muted)}
-.chk{display:inline-flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;padding:4px 6px}
-.chk input{margin:0;width:16px;height:16px}
+.row .lbl{font-size:13px;color:var(--muted);margin-right:2px}
+
+.btn{appearance:none;display:inline-flex;align-items:center;gap:7px;background:var(--raise);border:1px solid var(--edge);color:var(--ink);
+  border-radius:8px;padding:6px 11px;font-size:13px;line-height:1.2;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f3f4f6}
+.btn[aria-pressed="true"]{background:var(--accent-soft);border-color:#bfe0dc;color:var(--accent);font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#0c5f58}
+.btn svg{flex:none;width:18px;height:18px}
+.btn .sub{font:italic 12px var(--f-math);color:var(--muted)}
+
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.seg button{appearance:none;border:0;background:#fff;padding:5px 11px;font-size:13px;line-height:1.2;cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--edge)}
+.seg button:hover{background:#f3f4f6}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;padding:4px 2px;white-space:nowrap}
+.chk input{margin:0;width:15px;height:15px;accent-color:var(--accent)}
 .spacer{flex:1}
-#speed{width:110px;accent-color:var(--muted)}
+#speed{width:110px}
 
 /* readout */
-.readout{padding:16px 18px;display:grid;gap:14px}
-.state{font:400 28px/1.15 var(--f-math);text-wrap:balance}
-.statesub{color:var(--muted);font-size:15px;margin-top:4px}
-dl.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:0}
-dl.nums div{display:grid;gap:2px;border-top:1px solid var(--line);padding-top:8px}
-dl.nums dt{font-size:13px;color:var(--muted)}
-dl.nums dd{margin:0;font:500 17px var(--f-num);font-variant-numeric:tabular-nums}
-.eqs{font:18px/1.7 var(--f-math);overflow-x:auto;white-space:nowrap;border-top:1px solid var(--line);padding-top:10px}
-.why{display:grid;gap:10px;font-size:15px;border-top:1px solid var(--line);padding-top:12px}
+.readout{padding:12px 14px 14px;display:grid;gap:12px}
+.state{font-size:20px;font-weight:650;line-height:1.2;text-wrap:balance}
+.statesub{color:var(--muted);font-size:13px;margin-top:3px}
+dl.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin:0}
+dl.nums div{display:grid;gap:1px;border-top:1px solid var(--line);padding-top:6px}
+dl.nums dt{font-size:12px;color:var(--muted)}
+dl.nums dd{margin:0;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.eqs{font:16px/1.7 var(--f-math);overflow-x:auto;white-space:nowrap;border-top:1px solid var(--line);padding-top:8px}
+.why{display:grid;gap:8px;font-size:13.5px;border-top:1px solid var(--line);padding-top:10px}
 .why p{margin:0}
-.why b{font-family:var(--f-math);font-style:italic;font-weight:400;font-size:18px}
-.note{font-size:13px;color:var(--muted);max-width:110ch;margin:0}
+.why b{font-family:var(--f-math);font-style:italic;font-weight:400;font-size:16px}
+.note{font-size:12.5px;color:var(--muted);max-width:110ch;margin:0}
 .note i{font-family:var(--f-math)}
 
-@media (max-width:900px){
+@media (max-width:920px){
   .stage,.lower{grid-template-columns:1fr}
   .sliders{grid-template-columns:1fr}
 }
 @media (max-width:600px){ #cmap{aspect-ratio:4/3} }
 @media (max-width:480px){
-  .wrap{padding-inline:16px}
-  dl.nums{grid-template-columns:1fr 1fr}
-  .state{font-size:24px}
+  .wrap{padding-inline:14px}
+  .state{font-size:18px}
 }
 </style>
+</head>
+<body>
 
 <div class="wrap">
   <header class="top">
-    <div class="eyebrow">Lab EM waves · §1.3 Polarisation · equation (3)</div>
-    <h1>Polarisation from <i class="cg">γ</i> and <i class="cp">φ</i></h1>
-    <p class="formula m"><b class="vec">E</b>(<i>z</i>) = |<i>E</i>| ( <span class="cx">cos <i class="cg">γ</i> <b class="vec">1</b><sub><i>x</i></sub></span> + <span class="cy">sin <i class="cg">γ</i> e<sup><i>j</i><i class="cp">φ</i></sup> <b class="vec">1</b><sub><i>y</i></sub></span> ) e<sup>−<i>jkz</i></sup></p>
-    <p class="lede">Two perpendicular waves with the same frequency, added together. <i class="m cg">γ</i> decides how the amplitude is shared between the <span class="cx">x-wave</span> and the <span class="cy">y-wave</span>. <i class="m cp">φ</i> shifts the y-wave in time relative to the x-wave. The tip of their <span class="ce">sum</span> traces a line, a circle or an ellipse: that shape is the polarisation.</p>
+    <h1>Polarisation Viewer</h1>
+    <p class="lede">Set the amplitude ratio <i class="m cg">γ</i> and the phase difference <i class="m cp">φ</i> of equation (3) in the lab text (§1.3) and see how the plane wave is polarised.</p>
   </header>
 
   <section class="stage">
     <figure class="card">
       <div class="cardhead">
-        <span class="tag">The wave in space</span><span class="hint">drag to rotate</span>
-        <div class="seg row" role="group" aria-label="Camera">
-          <button class="btn" id="camOblique" type="button">3D view</button>
-          <button class="btn" id="camFront" type="button">Look down the z-axis</button>
-        </div>
+        <h2 class="tag">Wave in space</h2>
+        <div class="seg" role="group" aria-label="Camera"><button id="camOblique" type="button" aria-pressed="true">3D view</button><button id="camFront" type="button" aria-pressed="false">Look down the z-axis</button></div>
       </div>
       <div class="canvasbox"><canvas id="c3d" aria-label="3D view of the x-component, y-component and total electric field along z"></canvas><div id="caption" class="caption" aria-live="polite"></div></div>
-      <figcaption class="legend">
-        <span><span class="dot" style="background:var(--ex)"></span><span class="m"><i>E<sub>x</sub></i> = |<i>E</i>| cos <i class="cg">γ</i> cos(<i>ωt</i> − <i>kz</i>)</span></span>
-        <span><span class="dot" style="background:var(--ey)"></span><span class="m"><i>E<sub>y</sub></i> = |<i>E</i>| sin <i class="cg">γ</i> cos(<i>ωt</i> − <i>kz</i> + <i class="cp">φ</i>)</span></span>
-        <span><span class="dot" style="background:var(--e)"></span>total field <span class="m"><b class="vec">E</b> = <i>E<sub>x</sub></i><b class="vec">1</b><sub><i>x</i></sub> + <i>E<sub>y</sub></i><b class="vec">1</b><sub><i>y</i></sub></span></span>
+      <figcaption class="under">
+        <div class="legend">
+          <span><span class="dot" style="background:var(--ex)"></span><span class="m"><i>E<sub>x</sub></i> = |<i>E</i>| cos <i class="cg">γ</i> cos(<i>ωt</i> − <i>kz</i>)</span></span>
+          <span><span class="dot" style="background:var(--ey)"></span><span class="m"><i>E<sub>y</sub></i> = |<i>E</i>| sin <i class="cg">γ</i> cos(<i>ωt</i> − <i>kz</i> + <i class="cp">φ</i>)</span></span>
+          <span><span class="dot" style="background:var(--e)"></span><span class="m"><b class="vec">E</b> = <i>E<sub>x</sub></i><b class="vec">1</b><sub><i>x</i></sub> + <i>E<sub>y</sub></i><b class="vec">1</b><sub><i>y</i></sub></span></span>
+        </div>
+        <span class="hint">Drag to rotate</span>
       </figcaption>
     </figure>
 
     <figure class="card">
-      <div class="cardhead"><span class="tag">Tip of <span class="m"><b class="vec">E</b></span> at z = 0</span><span class="hint">facing the wave, +z points at you</span></div>
+      <div class="cardhead"><h2 class="tag">End-on view at z = 0</h2></div>
       <div class="canvasbox"><canvas id="cxy" aria-label="End-on view: rotating phasors projecting onto the x and y axes, and the traced polarisation ellipse"></canvas></div>
-      <figcaption>Each component is the shadow of a rotating phasor. The <span class="cy">y-phasor</span> runs <i class="m cp">φ</i> ahead of the <span class="cx">x-phasor</span> (negative <i class="m cp">φ</i>: it lags). The <span class="cg">dashed box</span> has sides 2 cos <i class="m cg">γ</i> by 2 sin <i class="m cg">γ</i>; the tip never leaves it.</figcaption>
+      <figcaption>Seen from the front, with +<i class="m">z</i> towards you. <span class="m"><i>E<sub>x</sub></i></span> and <span class="m"><i>E<sub>y</sub></i></span> are projections of two rotating phasors; the <span class="cy">y-phasor</span> is shifted by <i class="m cp">φ</i>. The tip of <span class="m"><b class="vec">E</b></span> stays inside the <span class="cg">dashed box</span> of 2 cos <i class="m cg">γ</i> by 2 sin <i class="m cg">γ</i>.</figcaption>
     </figure>
   </section>
 
-  <section class="card controls" aria-label="Controls">
+  <section class="card controls" aria-labelledby="h-ctl">
+    <h2 class="tag" id="h-ctl">Parameters</h2>
+    <p class="formula m"><b class="vec">E</b>(<i>z</i>) = |<i>E</i>| ( <span class="cx">cos <i class="cg">γ</i> <b class="vec">1</b><sub><i>x</i></sub></span> + <span class="cy">sin <i class="cg">γ</i> e<sup><i>j</i><i class="cp">φ</i></sup> <b class="vec">1</b><sub><i>y</i></sub></span> ) e<sup>−<i>jkz</i></sup></p>
     <div class="sliders">
       <div class="ctl gamma">
-        <label for="gamma"><i>γ</i>sets the amplitudes: <span class="m">tan <i>γ</i> = <i>E<sub>y</sub></i> / <i>E<sub>x</sub></i></span></label>
+        <label for="gamma"><i>γ</i>amplitude ratio, <span class="m">tan <i>γ</i> = <i>E<sub>y</sub></i> / <i>E<sub>x</sub></i></span></label>
         <output id="gammaOut" for="gamma">45.0°</output>
         <input type="range" id="gamma" min="0" max="90" step="0.5" value="45">
       </div>
       <div class="ctl phi">
-        <label for="phi"><i>φ</i>sets the phase of <span class="m"><i>E<sub>y</sub></i></span> relative to <span class="m"><i>E<sub>x</sub></i></span></label>
+        <label for="phi"><i>φ</i>phase of <span class="m"><i>E<sub>y</sub></i></span> relative to <span class="m"><i>E<sub>x</sub></i></span></label>
         <output id="phiOut" for="phi">−90°</output>
         <input type="range" id="phi" min="-180" max="180" step="1" value="-90">
       </div>
@@ -160,12 +183,12 @@ dl.nums dd{margin:0;font:500 17px var(--f-num);font-variant-numeric:tabular-nums
       <button class="btn preset" type="button" data-g="0" data-p="0">Linear along x</button>
       <button class="btn preset" type="button" data-g="45" data-p="0">Linear at 45°</button>
       <button class="btn preset" type="button" data-g="45" data-p="180">Linear at −45°</button>
-      <button class="btn preset" type="button" data-g="45" data-p="-90">Right-hand circular <span class="sub">lab example</span></button>
+      <button class="btn preset" type="button" data-g="45" data-p="-90">Right-hand circular <span class="sub">fig. 4b</span></button>
       <button class="btn preset" type="button" data-g="45" data-p="90">Left-hand circular</button>
       <button class="btn preset" type="button" data-g="30" data-p="-60">Elliptical</button>
     </div>
     <div class="row">
-      <button class="btn primary" id="build" type="button">Build the wave step by step</button>
+      <button class="btn primary" id="build" type="button">Step by step</button>
       <button class="btn" id="play" type="button" aria-pressed="false">Pause</button>
       <label class="chk" for="speed">Speed <input type="range" id="speed" min="0.25" max="2" step="0.25" value="1"></label>
       <span class="spacer"></span>
@@ -173,19 +196,20 @@ dl.nums dd{margin:0;font:500 17px var(--f-num);font-variant-numeric:tabular-nums
       <label class="chk cx" for="showEx"><input type="checkbox" id="showEx" checked> <span class="m"><i>E<sub>x</sub></i></span></label>
       <label class="chk cy" for="showEy"><input type="checkbox" id="showEy" checked> <span class="m"><i>E<sub>y</sub></i></span></label>
       <label class="chk ce" for="showE"><input type="checkbox" id="showE" checked> <span class="m"><b class="vec">E</b></span></label>
-      <label class="chk" for="showTrace"><input type="checkbox" id="showTrace" checked> trace at z = 0</label>
+      <label class="chk" for="showTrace"><input type="checkbox" id="showTrace" checked> trace</label>
     </div>
   </section>
 
   <section class="lower">
     <figure class="card">
-      <div class="cardhead"><span class="tag">Every polarisation state</span><span class="hint">click or drag to pick <i class="m cg">γ</i> and <i class="m cp">φ</i></span></div>
+      <div class="cardhead"><h2 class="tag">Polarisation map</h2></div>
       <div class="canvasbox"><canvas id="cmap" aria-label="Map of polarisation ellipses over phi (horizontal) and gamma (vertical)"></canvas></div>
-      <figcaption>Each small shape is the trace for that pair (<i class="m cp">φ</i>, <i class="m cg">γ</i>). Moving up changes the amplitude split. Moving sideways changes the timing between the components. The yellow lines are linear polarisation; the two rings are the only circular states.</figcaption>
+      <figcaption>Click or drag to choose <i class="m cg">γ</i> and <i class="m cp">φ</i>. Each shape is the trace of <span class="m"><b class="vec">E</b></span> for that pair. The polarisation is linear on the gold lines and circular at the two circled points.</figcaption>
     </figure>
 
     <aside class="card readout" aria-live="polite">
-      <div>
+      <h2 class="tag">Result</h2>
+      <div style="margin-top:-6px">
         <div class="state" id="state">Right-hand circular</div>
         <div class="statesub" id="stateSub"></div>
       </div>
@@ -203,7 +227,7 @@ dl.nums dd{margin:0;font:500 17px var(--f-num);font-variant-numeric:tabular-nums
     </aside>
   </section>
 
-  <p class="note">Conventions as in the lab text: phasors use <i>e</i><sup><i>jωt</i></sup>, so <b class="vec">E</b>(<i>z</i>,<i>t</i>) = Re{<b class="vec">E</b>(<i>z</i>) <i>e</i><sup><i>jωt</i></sup>} with |<i>E</i>| = 1. Handedness follows the IEEE rule: point your right thumb along +<i>z</i>; if your fingers curl the way the tip turns, the wave is right-handed. That makes <i>γ</i> = π/4, <i>φ</i> = −π/2 right-hand circular, as in figure 4b. In the end-on view +<i>z</i> points at you, so right-handed tips turn counterclockwise there.</p>
+  <p class="note">Conventions as in the lab text: <b class="vec">E</b>(<i>z</i>,<i>t</i>) = Re{<b class="vec">E</b>(<i>z</i>) <i>e</i><sup><i>jωt</i></sup>} with |<i>E</i>| = 1. Handedness follows the IEEE definition: with your right thumb along +<i>z</i>, your fingers curl the way the tip of a right-handed wave turns. So <i>γ</i> = π/4, <i>φ</i> = −π/2 is right-hand circular (fig. 4b). In the end-on view +<i>z</i> points towards you, so right-handed is counterclockwise there.</p>
 </div>
 
 <script>
@@ -218,6 +242,7 @@ const css = getComputedStyle(document.documentElement);
 const C = {};
 ['bg', 'panel', 'line', 'ink', 'muted', 'faint', 'ex', 'ey', 'e', 'gamma', 'phi', 'rh', 'lh']
   .forEach(k => { C[k] = css.getPropertyValue('--' + k).trim(); });
+C.eink = css.getPropertyValue('--e-ink').trim();   // darker gold, for text drawn on the canvas
 const FM = css.getPropertyValue('--f-math').trim();
 const FU = css.getPropertyValue('--f-ui').trim();
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -451,7 +476,7 @@ function draw3D() {
     const idx = [];
     for (let i = STEP; i <= N; i += STEP) idx.push(i);
     idx.sort((a, b) => depth[a] - depth[b]);
-    for (const i of idx) arrow(ctx, ax[i][0], ax[i][1], ee[i][0], ee[i][1], alpha(C.e, 0.62 * vis.e), 1.5, 7);
+    for (const i of idx) arrow(ctx, ax[i][0], ax[i][1], ee[i][0], ee[i][1], alpha(C.e, 0.72 * vis.e), 1.5, 7);
     ctx.strokeStyle = alpha(C.e, vis.e); ctx.lineWidth = 2.6; polyline(ctx, ee);
   }
 
@@ -488,6 +513,7 @@ function draw3D() {
   });
   cv.addEventListener('pointermove', e => {
     if (!drag) return;
+    markCam(null);
     S.yaw = drag.yaw + (e.clientX - drag.x) * 0.008;
     S.pitch = Math.max(-80 * DEG, Math.min(80 * DEG, drag.pitch + (e.clientY - drag.y) * 0.008));
   });
@@ -557,7 +583,7 @@ function drawXY() {
   // ---- the full trace and its sense of rotation
   const at = ph => [px + R * ax * Math.cos(ph), py - R * ay * Math.cos(ph + p)];
   if (vis.trace > 0.01) {
-    ctx.strokeStyle = alpha(C.e, 0.32 * vis.trace); ctx.lineWidth = 1.6;
+    ctx.strokeStyle = alpha(C.e, 0.45 * vis.trace); ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let k = 0; k <= 140; k++) { const q = at(TAU * k / 140); k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
     ctx.stroke();
@@ -683,13 +709,13 @@ function drawMap() {
   const wide = pw > 520;
   ctx.fillStyle = C.rh; ctx.fillText(wide ? 'RIGHT-HANDED  (φ < 0)' : 'RIGHT (φ<0)', X(-HALF), T - 12);
   ctx.fillStyle = C.lh; ctx.fillText(wide ? 'LEFT-HANDED  (φ > 0)' : 'LEFT (φ>0)', X(HALF), T - 12);
-  ctx.fillStyle = alpha(C.e, 0.85); ctx.fillText('LINEAR', X(0), T - 12);
+  ctx.fillStyle = C.eink; ctx.fillText('LINEAR', X(0), T - 12);
 
   // grid, then the linear lines
   ctx.strokeStyle = alpha(C.ink, 0.06); ctx.lineWidth = 1;
   for (const v of MAP_P) line(ctx, X(v * DEG), T, X(v * DEG), T + ph);
   for (const v of MAP_G) line(ctx, L, Y(v * DEG), L + pw, Y(v * DEG));
-  ctx.strokeStyle = alpha(C.e, 0.3); ctx.lineWidth = 2;
+  ctx.strokeStyle = alpha(C.e, 0.45); ctx.lineWidth = 2;
   for (const v of [-Math.PI, 0, Math.PI]) line(ctx, X(v), T, X(v), T + ph);
   for (const v of [0, HALF]) line(ctx, L, Y(v), L + pw, Y(v));
 
@@ -746,7 +772,7 @@ const $ = id => document.getElementById(id);
 const gammaEl = $('gamma'), phiEl = $('phi'), playBtn = $('play'), buildBtn = $('build'), cap = $('caption');
 const boxes = { ex: $('showEx'), ey: $('showEy'), e: $('showE'), trace: $('showTrace') };
 const nicePi = rad => { const s = piFrac(rad); return s.includes('.') ? '' : s; };
-const handCol = h => h === 'right' ? 'var(--rh)' : h === 'left' ? 'var(--lh)' : 'var(--e)';
+const handCol = h => h === 'right' ? 'var(--rh)' : h === 'left' ? 'var(--lh)' : 'var(--e-ink)';
 const Ex = '<i>E</i><sub><i>x</i></sub>', Ey = '<i>E</i><sub><i>y</i></sub>';
 
 function setParams(gd, pd, ms = 1300) {
@@ -779,11 +805,15 @@ for (const k in boxes) boxes[k].addEventListener('change', () => {
 });
 
 function normYaw() { S.yaw = Math.atan2(Math.sin(S.yaw), Math.cos(S.yaw)); }
-function camTo(c, ms = 1500) { normYaw(); return Promise.all([tween(S, 'yaw', c.yaw, ms), tween(S, 'pitch', c.pitch, ms)]); }
+// camera switch: highlight the view the camera is heading to; dragging clears it
+const camBtns = { oblique: $('camOblique'), front: $('camFront') };
+function markCam(c) { for (const k in camBtns) camBtns[k].setAttribute('aria-pressed', CAM[k] === c ? 'true' : 'false'); }
+function camTo(c, ms = 1500) { normYaw(); markCam(c); return Promise.all([tween(S, 'yaw', c.yaw, ms), tween(S, 'pitch', c.pitch, ms)]); }
 $('camOblique').addEventListener('click', () => { stopBuild(false); camTo(CAM.oblique); });
 $('camFront').addEventListener('click', () => { stopBuild(false); camTo(CAM.front); });
 
-/* ---- step-by-step build (the "3b1b moment") ---- */
+/* ---- step-by-step build ---- */
+const BUILD_LABEL = 'Step by step';
 let buildId = 0, building = false;
 function caption(html) {
   if (!html) { cap.classList.remove('on'); return; }
@@ -793,37 +823,37 @@ function setVis(k, on, ms) { boxes[k].checked = on; return tween(S.vis, k, on ? 
 function stopBuild(restore = true) {
   if (!building) return;
   building = false; buildId++;
-  caption(''); buildBtn.textContent = 'Build the wave step by step';
+  caption(''); buildBtn.textContent = BUILD_LABEL;
   if (restore) for (const k in boxes) setVis(k, true, 400);
 }
 async function build() {
   const id = ++buildId, alive = () => id === buildId;
-  building = true; buildBtn.textContent = 'Stop the walkthrough';
+  building = true; buildBtn.textContent = 'Stop';
   S.playing = true; updatePlay();
   camTo(CAM.oblique, 900);
   await Promise.all(Object.keys(boxes).map(k => setVis(k, false, 450)));
   if (!alive()) return;
   const D = describe(S.g, S.p), pd = Math.round(S.p / DEG);
-  const shift = pd === 0 ? 'with no shift (φ = 0)' : `shifted by <span class="cp">φ = ${sgn(String(pd))}°</span>`;
+  const shift = pd === 0 ? `in phase with ${Ex}` : `shifted by <span class="cp">φ = ${sgn(String(pd))}°</span>`;
   const steps = [
-    [`<span class="cx">Step 1 · the x-component.</span> ${Ex} = cos <i class="cg">γ</i> cos(<i>ωt</i> − <i>kz</i>) oscillates in the <i>xz</i>-plane with amplitude ${Math.cos(S.g).toFixed(2)}.`, 'ex', 2800],
-    [`<span class="cy">Step 2 · the y-component,</span> in the <i>yz</i>-plane: amplitude sin <i class="cg">γ</i> = ${Math.sin(S.g).toFixed(2)}, ${shift}.`, 'ey', 3000],
-    [`<span class="ce">Step 3 · add them at every z.</span> The yellow arrows are <b class="vec">E</b> = ${Ex}<b class="vec">1</b><sub><i>x</i></sub> + ${Ey}<b class="vec">1</b><sub><i>y</i></sub>; their tips form the curve.`, 'e', 3000],
+    [`<span class="cx">Step 1.</span> The x-component ${Ex} = cos <i class="cg">γ</i> cos(<i>ωt</i> − <i>kz</i>) lies in the <i>xz</i>-plane, amplitude ${Math.cos(S.g).toFixed(2)}.`, 'ex', 2800],
+    [`<span class="cy">Step 2.</span> The y-component ${Ey} lies in the <i>yz</i>-plane, amplitude sin <i class="cg">γ</i> = ${Math.sin(S.g).toFixed(2)}, ${shift}.`, 'ey', 3000],
+    [`<span class="ce">Step 3.</span> Adding them at every <i>z</i> gives <b class="vec">E</b> = ${Ex}<b class="vec">1</b><sub><i>x</i></sub> + ${Ey}<b class="vec">1</b><sub><i>y</i></sub> (gold arrows).`, 'e', 3000],
   ];
   for (const [html, k, ms] of steps) {
     caption(html);
     await setVis(k, true, 900); await wait(ms);
     if (!alive()) return;
   }
-  const name = D.kind === 'linear' ? 'a line: linear polarisation' : `${D.kind === 'circular' ? 'a circle' : 'an ellipse'}, turning ${D.hand === 'right' ? 'counterclockwise: right-handed' : 'clockwise: left-handed'}`;
-  caption(`<span class="ce">Step 4 · look down the z-axis.</span> With the wave coming at you, the tip traces ${name}.`);
+  const name = D.kind === 'linear' ? 'a line: linear polarisation' : `${D.kind === 'circular' ? 'a circle' : 'an ellipse'}, ${D.hand === 'right' ? 'counterclockwise: right-handed' : 'clockwise: left-handed'}`;
+  caption(`<span class="ce">Step 4.</span> Seen along the z-axis, the tip of <b class="vec">E</b> traces ${name}.`);
   setVis('trace', true, 900);
   await camTo(CAM.front, 2000); await wait(3600);
   if (!alive()) return;
   caption('');
   await camTo(CAM.oblique, 1800);
   if (!alive()) return;
-  building = false; buildBtn.textContent = 'Build the wave step by step';
+  building = false; buildBtn.textContent = BUILD_LABEL;
 }
 buildBtn.addEventListener('click', () => building ? stopBuild(true) : build());
 
@@ -847,22 +877,22 @@ function updateReadout() {
   let title, sub;
   if (D.kind === 'linear') {
     title = 'Linear';
-    const at = gd < 0.25 ? 'along the x-axis' : gd > 89.75 ? 'along the y-axis' : `at ${sgn((D.tau / DEG).toFixed(1))}° from the x-axis`;
-    sub = `The field vector swings back and forth on one line ${at}.`;
+    const at = gd < 0.25 ? 'the x-axis' : gd > 89.75 ? 'the y-axis' : `a line at ${sgn((D.tau / DEG).toFixed(1))}° to the x-axis`;
+    sub = `The field oscillates along ${at}.`;
   } else {
     const H = D.hand === 'right' ? 'Right-hand' : 'Left-hand';
     title = `${H} ${D.kind}`;
     sub = D.kind === 'circular'
-      ? `|E| stays constant. Facing the wave, the tip turns ${turn}.`
-      : `The tip runs around an ellipse tilted ${sgn((D.tau / DEG).toFixed(1))}° from the x-axis, turning ${turn} as you face the wave.`;
+      ? `|E| is constant. Seen from the front, the tip turns ${turn}.`
+      : `Ellipse tilted ${sgn((D.tau / DEG).toFixed(1))}° to the x-axis. Seen from the front, the tip turns ${turn}.`;
   }
   const st = $('state'); st.textContent = title; st.style.color = handCol(D.hand);
   $('stateSub').textContent = sub;
 
   $('ampx').textContent = f3(Math.cos(g));
   $('ampy').textContent = f3(Math.sin(g));
-  $('tilt').textContent = D.kind === 'circular' ? 'none (circle)' : sgn((D.tau / DEG).toFixed(1)) + '°';
-  $('ar').textContent = D.ar === Infinity ? '∞ (a line)' : `${D.ar.toFixed(2)}  (${(20 * Math.log10(D.ar)).toFixed(1)} dB)`;
+  $('tilt').textContent = D.kind === 'circular' ? '—' : sgn((D.tau / DEG).toFixed(1)) + '°';
+  $('ar').textContent = D.ar === Infinity ? '∞' : `${D.ar.toFixed(2)}  (${(20 * Math.log10(D.ar)).toFixed(1)} dB)`;
 
   const pr = Math.round(pd);
   const shiftTxt = pr === 0 ? '' : ` <span class="cp">${pr < 0 ? '−' : '+'} ${Math.abs(pr)}°</span>`;
@@ -872,22 +902,22 @@ function updateReadout() {
     `${Ex}(<i>z</i>,<i>t</i>) = <span class="cx">${f3(Math.cos(g))}</span> cos(<i>ωt</i> − <i>kz</i>)<br>` +
     `${Ey}(<i>z</i>,<i>t</i>) = <span class="cy">${f3(Math.sin(g))}</span> cos(<i>ωt</i> − <i>kz</i>${shiftTxt})`;
 
+  const single = gd < 0.25 || gd > 89.75, equal = Math.abs(gd - 45) < 0.25;
   let wg;
-  if (gd < 0.25) wg = `<b class="cg">γ</b> = 0: all of the amplitude is in ${Ex} and ${Ey} is zero. The wave is linear along x whatever φ is.`;
-  else if (gd > 89.75) wg = `<b class="cg">γ</b> = 90°: all of the amplitude is in ${Ey}. The wave is linear along y whatever φ is.`;
-  else wg = `<b class="cg">γ</b> = ${gd.toFixed(1)}°: the amplitudes are cos γ = ${Math.cos(g).toFixed(2)} and sin γ = ${Math.sin(g).toFixed(2)}, so ${Ey}/${Ex} = tan γ = ${Math.tan(g).toFixed(2)}. γ sets the green box the tip stays inside; its diagonal makes angle γ with the x-axis.${Math.abs(gd - 45) < 0.25 ? ' Here the amplitudes are equal and the box is a square.' : ''}`;
+  if (gd < 0.25) wg = `<b class="cg">γ</b> = 0: only ${Ex} is present, so the wave is linear along x for any φ.`;
+  else if (gd > 89.75) wg = `<b class="cg">γ</b> = 90°: only ${Ey} is present, so the wave is linear along y for any φ.`;
+  else wg = `<b class="cg">γ</b> = ${gd.toFixed(1)}°: ${Ey}/${Ex} = tan γ = ${Math.tan(g).toFixed(2)}. This sets the shape of the green box${equal ? ', here a square' : ''}.`;
   $('whyGamma').innerHTML = wg;
 
-  const ap = Math.abs(pr);
-  const frac = ap === 90 ? 'a quarter period' : ap === 180 ? 'half a period' : ap === 45 ? 'an eighth of a period' : `${(ap / 360).toFixed(2)} of a period`;
+  const ap = Math.abs(pr), pv = `<b class="cp">φ</b> = ${sgn(String(pr))}°`;
   let wp;
-  if (ap === 0) wp = `<b class="cp">φ</b> = 0: ${Ex} and ${Ey} peak at the same moment, so the tip slides back and forth along the box diagonal. Linear at angle γ.`;
-  else if (ap === 180) wp = `<b class="cp">φ</b> = ${sgn(String(pr))}°: ${Ey} peaks when ${Ex} is at its most negative, so the tip slides along the other diagonal. Linear at angle −γ.`;
+  if (single) wp = `${pv} has no effect, because only one component is present.`;
+  else if (ap === 0) wp = `${pv}: ${Ex} and ${Ey} are in phase, so the tip moves along the diagonal of the box (linear at angle γ).`;
+  else if (ap === 180) wp = `${pv}: ${Ex} and ${Ey} are in antiphase, so the tip moves along the other diagonal (linear at angle −γ).`;
   else {
-    wp = `<b class="cp">φ</b> = ${sgn(String(pr))}°: ${Ey} reaches its peak ${frac} ${pr < 0 ? 'after' : 'before'} ${Ex}. The two never vanish together, so the tip goes around instead of through the origin.`;
-    if (ap === 90) wp += Math.abs(gd - 45) < 0.25 ? ' A quarter-period shift with equal amplitudes gives a circle.' : ' A quarter-period shift lines the ellipse up with the x and y axes.';
-    wp += ` Because φ ${pr < 0 ? '< 0' : '> 0'}, the tip turns from ${pr < 0 ? '+x toward +y' : '+x toward −y'}: ${pr < 0 ? 'right' : 'left'}-handed. Flip the sign of φ to reverse it.`;
-    if (gd < 0.25 || gd > 89.75) wp += ' (With only one component present you cannot see this here.)';
+    wp = `${pv}: ${Ey} ${pr < 0 ? 'lags' : 'leads'} ${Ex} by ${ap}°${ap === 90 ? ' (a quarter period)' : ''}, so the tip goes around the origin instead of through it.`;
+    if (ap === 90) wp += equal ? ' With equal amplitudes this gives a circle.' : ' The axes of the ellipse lie along x and y.';
+    wp += ` For φ&nbsp;${pr < 0 ? '&lt;' : '&gt;'}&nbsp;0 the tip turns from +x towards ${pr < 0 ? '+y' : '−y'}, so the wave is ${pr < 0 ? 'right' : 'left'}-handed.`;
   }
   $('whyPhi').innerHTML = wp;
 }
