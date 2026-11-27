@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radiation Pattern vs. Polarisation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap">
+<style>
+/* Companion to the Antenna Pattern Plotter and the Polarisation Viewer (same cards, buttons and teal accent).
+   One colour per idea, used everywhere on the page: blue = radiation pattern, gold = polarisation
+   (gold is the colour of E in the Polarisation Viewer), grey = the receiving antenna. */
+:root{
+  color-scheme: light;
+  --bg:#f4f5f7; --panel:#ffffff; --line:#e3e6ea; --edge:#cfd4da;
+  --ink:#1f2937; --muted:#6b7280; --faint:#8a919b;
+  --accent:#0f766e; --accent-soft:#e3f1ef;
+  --pat:#2563eb; --pat-ink:#1d4ed8; --pat-soft:#eef3fe; --pat-edge:#c7d7fb;
+  --pol:#ca8a04; --pol-ink:#a16207; --pol-soft:#fdf7e6; --pol-edge:#f1dc9e;
+  --rx:#374151; --rh:#c2410c; --lh:#0e7490;
+  --f-math:"STIX Two Text","Cambria Math","Times New Roman",serif;
+  --f-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;background:var(--bg)}
+body{color:var(--ink);font:14px/1.45 var(--f-ui)}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+a{color:var(--accent)}
+
+.wrap{max-width:1260px;margin:0 auto;padding:22px 20px 32px;display:grid;gap:16px}
+.m,i.m,.m i{font-family:var(--f-math)}
+i.m,.m i{font-style:italic}
+.cpat{color:var(--pat-ink)} .cpol{color:var(--pol-ink)} .crx{color:var(--rx)}
+b.cpat,b.cpol{font-weight:650}
+
+/* header */
+.top h1{margin:0 0 2px;font-size:22px;letter-spacing:-.01em}
+.lede{margin:0;color:var(--muted);max-width:96ch}
+
+/* cards */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:0;min-width:0}
+figure.card{padding:12px}
+.cardhead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:2px 2px 10px;min-height:32px}
+.cardhead .seg,.cardhead .right{margin-left:auto}
+.tag{margin:0;font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tag.pat{color:var(--pat-ink)} .tag.pol{color:var(--pol-ink)}
+.tag .m{text-transform:none;letter-spacing:0;font-size:15px;font-weight:400}
+.hint{font-size:13px;color:var(--muted)}
+.canvasbox{position:relative}
+canvas{display:block;width:100%;height:auto}
+#c3d{aspect-ratio:16/10;cursor:grab;touch-action:pan-y}
+#c3d:active{cursor:grabbing}
+#cpat,#cpol{aspect-ratio:1/1}
+figcaption{padding:8px 4px 0;font-size:13px;color:var(--muted)}
+figcaption.under{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:space-between}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px}
+.legend>span{white-space:nowrap}
+.sw{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:7px;vertical-align:.3em}
+.sw.pat{background:var(--pat)} .sw.surf{background:rgba(37,99,235,.32);height:10px;border-radius:3px;vertical-align:-.05em} .sw.pol{background:var(--pol)} .sw.rx{background:var(--rx);height:4px}
+.sw.dot{width:8px;height:8px;border-radius:50%;background:var(--ink);vertical-align:.05em}
+
+.caption{position:absolute;left:10px;top:10px;right:10px;max-width:600px;padding:9px 13px;border-radius:8px;
+  background:rgba(255,255,255,.96);border:1px solid var(--line);box-shadow:0 4px 14px rgba(15,23,42,.1);
+  font-size:14.5px;line-height:1.45;opacity:0;transition:opacity .35s;pointer-events:none}
+.caption.on{opacity:1}
+.caption .step{font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:2px}
+
+/* the two-question summary */
+.gist{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.gcard{padding:13px 16px 14px;border-top:4px solid var(--c);display:grid;gap:6px;align-content:start}
+.gcard.pat{--c:var(--pat)} .gcard.pol{--c:var(--pol)}
+.gcard .head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.gcard .head a{margin-left:auto;font-size:13px}
+.gcard .q{margin:0;font-size:19px;font-weight:650;line-height:1.25;text-wrap:balance}
+.gcard ul{margin:2px 0 0;padding-left:18px;display:grid;gap:3px}
+
+/* main stage: two independent columns */
+.main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+.col{display:grid;gap:16px;min-width:0}
+
+/* controls */
+.controls{display:grid;gap:14px;padding:12px 14px 14px}
+.ctlhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ctlhead .tag{margin-right:auto}
+.group{display:grid;gap:8px;align-content:start}
+.glabel{font-size:13px;font-weight:650}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.lab{border:1px solid var(--c-edge);background:var(--c-soft);border-radius:10px;padding:10px 12px 11px}
+.lab.pat{--c-edge:var(--pat-edge);--c-soft:var(--pat-soft);--c:var(--pat);--c-ink:var(--pat-ink)}
+.lab.pol{--c-edge:var(--pol-edge);--c-soft:var(--pol-soft);--c:var(--pol);--c-ink:var(--pol-ink)}
+.lab .glabel{color:var(--c-ink)}
+.lab .hint{margin:0;font-size:12.5px}
+.ctl{display:grid;grid-template-columns:1fr auto;align-items:end;gap:2px 10px}
+.ctl label{font-size:13px;color:var(--muted)}
+.ctl label>i{font-family:var(--f-math);font-style:italic;font-size:20px;color:var(--c-ink);margin-right:6px}
+.ctl output{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--c-ink)}
+.ctl input{grid-column:1/-1;width:100%;margin:0;height:24px;accent-color:var(--c)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.row .lbl{font-size:13px;color:var(--muted);min-width:78px}
+.spacer{flex:1}
+
+.btn{appearance:none;display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--edge);color:var(--ink);
+  border-radius:8px;padding:6px 11px;font-size:13px;line-height:1.2;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f3f4f6}
+.btn[aria-pressed="true"]{background:var(--accent-soft);border-color:#bfe0dc;color:var(--accent);font-weight:600}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#0c5f58}
+.btn.go{background:var(--c);border-color:var(--c);color:#fff;font-weight:600}
+.lab.pol .btn.go{background:var(--pol-ink);border-color:var(--pol-ink)}
+.btn.go:hover{filter:brightness(.93)}
+.btn svg{flex:none;width:20px;height:20px}
+.link{appearance:none;background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-size:13px;text-decoration:underline}
+
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--edge);border-radius:8px;overflow:hidden}
+.seg button{appearance:none;display:inline-flex;align-items:center;gap:6px;border:0;background:#fff;padding:5px 11px;font-size:13px;line-height:1.2;cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--edge)}
+.seg button:hover{background:#f3f4f6}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.seg svg{flex:none;width:20px;height:20px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;padding:3px 2px;white-space:nowrap}
+.chk input{margin:0;width:15px;height:15px;accent-color:var(--accent)}
+
+/* reading */
+.reading{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.formula{margin:0;font:19px/1.4 var(--f-math);overflow-x:auto;white-space:nowrap}
+.formula .lbl{font:13px var(--f-ui);color:var(--muted);margin-right:6px}
+.meters{display:grid;grid-template-columns:auto minmax(60px,1fr) auto;gap:6px 12px;align-items:center}
+.meters .ml{font-size:13px;color:var(--muted);white-space:nowrap}
+.meters .ml .m{font-size:15px;color:var(--ink)}
+.meters .bar{height:10px;border-radius:5px;background:#eef0f3;overflow:hidden}
+.meters .bar i{display:block;height:100%;width:0;border-radius:5px;background:var(--c)}
+.meters output{font-weight:650;font-variant-numeric:tabular-nums;text-align:right;min-width:11ch;white-space:nowrap}
+.mF{--c:var(--pat)} .mP{--c:var(--pol)} .mR{--c:var(--ink)}
+.msg{display:grid;gap:4px;font-size:13.5px;min-height:3.2em}
+.msg p{margin:0}
+
+/* look-alike */
+.trap{padding:12px 16px 16px;display:grid;gap:12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.pair figure{margin:0;display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:14px;align-items:center}
+.pair canvas{aspect-ratio:1/1;max-width:220px}
+.pair figcaption{padding:0;font-size:13.5px;color:var(--ink)}
+.pair figcaption b{display:block;margin-bottom:3px}
+.trap p{margin:0;max-width:110ch}
+
+/* cheat sheet */
+.cheat{padding:12px 16px 14px;display:grid;gap:10px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:620px}
+th,td{text-align:left;vertical-align:top;padding:7px 12px 7px 0;border-top:1px solid var(--line)}
+thead th{border-top:0;font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;padding-bottom:4px}
+tbody th{font-weight:500;color:var(--muted);width:20%;white-space:nowrap}
+td{width:40%}
+td.corner{width:20%;border-top:0}
+.note{font-size:12.5px;color:var(--muted);max-width:120ch;margin:0}
+
+@media (max-width:980px){
+  .main{grid-template-columns:1fr}
+  .col.right{grid-template-columns:1fr 1fr}
+}
+@media (max-width:760px){
+  .gist,.two,.pair,.col.right{grid-template-columns:1fr}
+  .pair figure{grid-template-columns:minmax(0,160px) minmax(0,1fr)}
+}
+@media (max-width:480px){
+  .wrap{padding-inline:14px}
+  .gcard .q{font-size:17px}
+  .pair figure{grid-template-columns:1fr}
+  .pair canvas{max-width:200px;margin:0 auto}
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Radiation Pattern vs. Polarisation</h1>
+    <p class="lede">Both labs end with a closed curve on a polar plot, so the two are easy to mix up. The radiation pattern compares <em>directions</em>: how strong the wave is in each one. The polarisation looks at <em>one</em> direction: which way the electric field points there, and how it turns during one period.</p>
+  </header>
+
+  <section class="gist" aria-label="The two questions">
+    <article class="card gcard pat">
+      <div class="head"><h2 class="tag pat">Radiation pattern</h2><a href="antenna-pattern-plotter.html">Antenna Pattern Plotter →</a></div>
+      <p class="q">How strong is the wave in each direction?</p>
+      <ul>
+        <li>Each point on the curve is a <b>direction</b> around the antenna; its distance from the antenna is the <b>amplitude</b> of the wave in that direction.</li>
+        <li>You turn the <b>antenna under test</b> on the turntable, about an axis <b>perpendicular to</b> the line of sight.</li>
+        <li>The measured curve is the cut through the 3D pattern in the plane the antenna turns in.</li>
+      </ul>
+    </article>
+    <article class="card gcard pol">
+      <div class="head"><h2 class="tag pol">Polarisation</h2><a href="polarisation.html">Polarisation Viewer →</a></div>
+      <p class="q">Which way does <i class="m">E</i> point at one place, and how does it turn?</p>
+      <ul>
+        <li>Each point on the ellipse is a <b>moment</b> during one period, at one fixed place.</li>
+        <li>You turn the <b>receiving antenna</b> about the line of sight <b>itself</b>.</li>
+        <li>The curve lies in the plane perpendicular to the line of sight.</li>
+      </ul>
+    </article>
+  </section>
+
+  <section class="main">
+    <div class="col">
+      <figure class="card">
+        <div class="cardhead">
+          <h2 class="tag">One antenna, one receiver</h2>
+          <label class="chk" for="show3d"><input type="checkbox" id="show3d" checked> 3D pattern</label>
+          <div class="seg" role="group" aria-label="Camera"><button id="camIso" type="button" aria-pressed="true">3D view</button><button id="camTop" type="button" aria-pressed="false">From above</button><button id="camLos" type="button" aria-pressed="false">Along the line of sight</button></div>
+        </div>
+        <div class="canvasbox"><canvas id="c3d" aria-label="3D view: the antenna on a turntable with its radiation pattern in the horizontal plane, the line of sight to a receiver, and the electric field at the receiver in the plane perpendicular to the line of sight"></canvas><div id="caption" class="caption" aria-live="polite"></div></div>
+        <figcaption class="under">
+          <div class="legend">
+            <span><span class="sw surf"></span>3D radiation pattern: distance from the antenna = amplitude in that direction</span>
+            <span><span class="sw pat"></span>its horizontal cut, the one the turntable measures</span>
+            <span><span class="sw pol"></span><i class="m">E</i> at the receiver, perpendicular to the line of sight</span>
+            <span><span class="sw rx"></span>receiving antenna</span>
+          </div>
+          <span class="hint">Drag to rotate</span>
+        </figcaption>
+      </figure>
+
+      <section class="card controls" aria-labelledby="h-ctl">
+        <div class="ctlhead">
+          <h2 class="tag" id="h-ctl">Controls</h2>
+          <button class="btn primary" id="tour" type="button">Explain step by step</button>
+          <button class="btn" id="play" type="button">Pause</button>
+        </div>
+
+        <div class="group">
+          <div class="glabel">Antenna under test</div>
+          <div class="row"><span class="lbl">Pattern</span>
+            <div class="seg" id="patSeg" role="group" aria-label="Radiation pattern">
+              <button type="button" data-k="omni" aria-pressed="false">Omnidirectional</button><button type="button" data-k="fig8" aria-pressed="false">Figure-8</button><button type="button" data-k="beam" aria-pressed="true">Directional</button>
+            </div>
+          </div>
+          <div class="row"><span class="lbl">Polarisation</span>
+            <div class="presets" id="polBtns" role="group" aria-label="Polarisation">
+              <button class="btn" type="button" data-k="v">Vertical</button>
+              <button class="btn" type="button" data-k="h">Horizontal</button>
+              <button class="btn" type="button" data-k="s">Slant 45°</button>
+              <button class="btn" type="button" data-k="rhc" title="Right-hand circular">RH circular</button>
+              <button class="btn" type="button" data-k="lhc" title="Left-hand circular">LH circular</button>
+              <button class="btn" type="button" data-k="ell">Elliptical</button>
+            </div>
+          </div>
+          <div class="hint">In the Polarisation Viewer this is <span class="m" id="gp"></span>.</div>
+        </div>
+
+        <div class="two">
+          <div class="lab pat group">
+            <div class="glabel">Pattern lab: turn the antenna</div>
+            <div class="ctl">
+              <label for="alpha"><i>α</i>direction of the receiver, seen from the antenna</label>
+              <output id="alphaOut" for="alpha">25°</output>
+              <input type="range" id="alpha" min="0" max="360" step="1" value="25">
+            </div>
+            <div class="row"><button class="btn go" id="sweepA" type="button">Measure the pattern</button><button class="link" id="clrA" type="button">clear</button></div>
+            <p class="hint">Axis perpendicular to the line of sight. The receiver now sees the antenna from another direction, so <i class="m">F</i>(<i class="m">α</i>) changes.</p>
+          </div>
+          <div class="lab pol group">
+            <div class="glabel">Polarisation lab: turn the receiving antenna</div>
+            <div class="ctl">
+              <label for="psi"><i>ψ</i>angle of the receiving antenna, from horizontal</label>
+              <output id="psiOut" for="psi">90°</output>
+              <input type="range" id="psi" min="0" max="360" step="1" value="90">
+            </div>
+            <div class="row"><button class="btn go" id="sweepP" type="button">Measure the polarisation</button><button class="link" id="align" type="button">align with E</button><button class="link" id="clrP" type="button">clear</button></div>
+            <p class="hint">Axis along the line of sight. The wave does not change; only how well the antenna lines up with <i class="m">E</i>, <i class="m">p</i>(<i class="m">ψ</i>).</p>
+          </div>
+        </div>
+
+        <div class="reading" aria-live="polite">
+          <p class="formula"><span class="lbl">Detector reading</span>= <span class="cpat"><i>F</i>(<i>α</i>)</span> × <span class="cpol"><i>p</i>(<i>ψ</i>)</span></p>
+          <div class="meters">
+            <span class="ml">pattern factor <span class="m cpat"><i>F</i>(<i>α</i>)</span></span><span class="bar mF"><i id="barF"></i></span><output id="valF" class="cpat"></output>
+            <span class="ml">polarisation match <span class="m cpol"><i>p</i>(<i>ψ</i>)</span></span><span class="bar mP"><i id="barP"></i></span><output id="valP" class="cpol"></output>
+            <span class="ml">detector reading</span><span class="bar mR"><i id="barR"></i></span><output id="valR"></output>
+          </div>
+          <div class="msg"><p id="msgF"></p><p id="msgP"></p></div>
+        </div>
+
+        <div class="row">
+          <span class="lbl">Show</span>
+          <label class="chk" for="showWave"><input type="checkbox" id="showWave" checked> wave along the line of sight</label>
+          <label class="chk" for="showRing"><input type="checkbox" id="showRing"> field in other directions</label>
+        </div>
+      </section>
+    </div>
+
+    <div class="col right">
+      <figure class="card">
+        <div class="cardhead"><h2 class="tag pat">Radiation pattern <span class="m"><i>F</i>(<i>α</i>)</span></h2></div>
+        <div class="canvasbox"><canvas id="cpat" aria-label="Polar plot of the radiation pattern, with the direction of the receiver and the measured readings"></canvas></div>
+        <figcaption>The cut through the 3D pattern in the horizontal plane, seen from above, in the antenna's own angles (0° = front). Each point is a <b>direction</b>, and its distance from the centre is the <b>amplitude</b> in that direction. The thick arrow is the amplitude <i class="m">F</i>(<i class="m">α</i>) towards the receiver (<span class="crx">▲</span>); <span class="sw dot"></span>dots are readings, one every 10° when you measure the pattern.</figcaption>
+      </figure>
+      <figure class="card">
+        <div class="cardhead"><h2 class="tag pol">Polarisation at the receiver</h2></div>
+        <div class="canvasbox"><canvas id="cpol" aria-label="End-on view at the receiver: the path of the tip of E, the receiving antenna and the polarisation pattern"></canvas></div>
+        <figcaption>Looking from the receiver back at the antenna. The <span class="cpat">blue</span> circle has radius <i class="m">F</i>(<i class="m">α</i>): the pattern sets how big the field is in this direction. The <span class="cpol">gold</span> curve inside it is the path of the tip of <i class="m">E</i>; each point is a <b>moment</b>. The receiving antenna only picks up the part of <i class="m">E</i> along it: the dark dot swings between the two ticks, and that swing is the reading. <span class="cpol">Dashed</span>: the reading at every angle <i class="m">ψ</i>, the polarisation pattern.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="card trap" aria-labelledby="h-trap">
+    <h2 class="tag" id="h-trap">Same curve, different meaning</h2>
+    <div class="pair">
+      <figure>
+        <canvas id="cmA" aria-label="Figure-8 radiation pattern"></canvas>
+        <figcaption><b class="cpat">Radiation pattern <span class="m"><i>F</i>(<i>α</i>) = |cos <i>α</i>|</span></b>The zero at 90° means the antenna sends nothing in that direction. Turning the receiving antenna does not help: there is no wave to pick up.</figcaption>
+      </figure>
+      <figure>
+        <canvas id="cmB" aria-label="Figure-8 polarisation pattern of a horizontally polarised wave"></canvas>
+        <figcaption><b class="cpol">Polarisation pattern <span class="m"><i>p</i>(<i>ψ</i>) = |cos <i>ψ</i>|</span></b>Horizontally polarised wave. The zero at 90° means the wave is there at full strength, but the receiving antenna is perpendicular to <i class="m">E</i>. Turn it back and the signal returns.</figcaption>
+      </figure>
+    </div>
+    <p>A circle is just as ambiguous. As a radiation pattern it means the same strength in every direction (omnidirectional); as a polarisation pattern it means circular polarisation. Before you read a polar plot, ask <b>what was turned, and about which axis</b>.</p>
+  </section>
+
+  <section class="card cheat" aria-labelledby="h-cheat">
+    <h2 class="tag" id="h-cheat">Side by side</h2>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><td class="corner"></td><th scope="col" class="cpat">Radiation pattern</th><th scope="col" class="cpol">Polarisation</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Question</th><td>How strong is the wave in each direction?</td><td>Which way does <i class="m">E</i> point at one place, and how does it turn?</td></tr>
+          <tr><th scope="row">What it describes</th><td>the amplitude of <i class="m">E</i> (or the power) in each direction</td><td>the orientation of <i class="m">E</i> and how it moves, in one direction</td></tr>
+          <tr><th scope="row">One point on the curve</th><td>a direction around the antenna</td><td>a moment during one period (the ellipse), or an angle of the receiving antenna (the polarisation pattern)</td></tr>
+          <tr><th scope="row">What you turn</th><td>the antenna under test, on the turntable</td><td>the receiving antenna</td></tr>
+          <tr><th scope="row">About which axis</th><td>perpendicular to the line of sight</td><td>the line of sight itself</td></tr>
+          <tr><th scope="row">Plane of the curve</th><td>the plane the antenna turns in: a cut through the 3D pattern</td><td>perpendicular to the line of sight</td></tr>
+          <tr><th scope="row">Receiving antenna misaligned</th><td>the whole pattern drops by the same number of dB; beamwidth and front-to-back ratio stay the same</td><td>this is what you measure</td></tr>
+          <tr><th scope="row">You report</th><td>beamwidth, front-to-back ratio, directive gain</td><td>linear, circular or elliptical; tilt, axial ratio and handedness (<i class="m">γ</i> and <i class="m">φ</i>)</td></tr>
+          <tr><th scope="row">Typical shapes</th><td>circle (omnidirectional), figure-8, main lobe with side and back lobes</td><td>line (linear), circle (circular), ellipse (elliptical)</td></tr>
+          <tr><th scope="row">Interactive tool</th><td><a href="antenna-pattern-plotter.html">Antenna Pattern Plotter</a></td><td><a href="polarisation.html">Polarisation Viewer</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="note">Model: an idealised antenna whose polarisation is the same in every direction, so that pattern and polarisation can be chosen independently. Real antennas come close to this near the main beam; away from it the polarisation can change (a helix, for example, becomes elliptical off-axis). Field strengths are relative to the main beam (1) and drawn on a linear scale; in the lab the pattern is plotted in dB, <i>L</i> = 20 log<sub>10</sub> of the reading. In 3D, the omnidirectional antenna is a vertical short dipole (a doughnut), the figure-8 a horizontal short dipole across the front, and the directional antenna a 6-element end-fire array of vertical short dipoles with 0.3λ spacing (front-to-back ratio ≈ 15.5 dB). Polarisation is only shown in the horizontal plane. Axes as in the Polarisation Viewer: <i>x</i> horizontal, <i>y</i> vertical, <i>z</i> along the line of sight towards the receiver, with <i>E</i> = cos <i>γ</i> <b>1</b><sub><i>x</i></sub> + sin <i>γ</i> e<sup><i>jφ</i></sup> <b>1</b><sub><i>y</i></sub>; handedness by the IEEE definition. A linear receiving antenna at angle <i>ψ</i> picks up <i>p</i>(<i>ψ</i>) = |cos <i>γ</i> cos <i>ψ</i> + sin <i>γ</i> e<sup><i>jφ</i></sup> sin <i>ψ</i>|.</p>
+</div>
+
+<script>
+(() => {
+'use strict';
+const DEG = Math.PI / 180, TAU = Math.PI * 2, HALF = Math.PI / 2;
+const PERIOD = 2.4;          // seconds per oscillation of E
+const RR = 2.05;             // antenna-to-receiver distance in the 3D view (pattern maximum = 1)
+const WIN = 0.46;            // half-size of the window at the receiver
+const AMP = WIN * 0.9;       // window units per unit of field
+const LAMBDA = 0.62;         // wavelength along the line of sight in the 3D view
+const RING_R = 1.36, RING_W = 0.23;
+const SWEEP_DPS = 95;        // degrees per second while measuring
+const STEP = 10;             // measurement step (°), as in the lab
+
+const css = getComputedStyle(document.documentElement);
+const cv = k => css.getPropertyValue('--' + k).trim();
+const C = {
+  ink: cv('ink'), muted: cv('muted'), faint: cv('faint'), line: cv('line'), panel: cv('panel'),
+  pat: cv('pat'), patInk: cv('pat-ink'), pol: cv('pol'), polInk: cv('pol-ink'), rx: cv('rx'), rh: cv('rh'), lh: cv('lh'),
+};
+const FM = cv('f-math'), FU = cv('f-ui');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- the antenna: a pattern F(θ) in the horizontal plane and a polarisation (γ, φ) ---------- */
+// Each pattern is defined in 3D, F(az, el): azimuth in the antenna's own angles, elevation above the horizontal plane.
+// The cut at el = 0 is what the turntable measures and what the 2D plot shows.
+const AF6 = c => { const u = 0.3 * Math.PI * (c - 1); return Math.abs(u) < 1e-7 ? 1 : Math.abs(Math.sin(6 * u) / (6 * Math.sin(u))); };
+const PATTERNS = {
+  omni: (t, e = 0) => Math.cos(e),                                                    // vertical short dipole: a doughnut
+  fig8: (t, e = 0) => Math.sqrt(Math.max(0, 1 - (Math.sin(t) * Math.cos(e)) ** 2)),   // horizontal short dipole across the front
+  // 6-element end-fire array, 0.3λ spacing: a Yagi-like main lobe with side and back lobes
+  beam: (t, e = 0) => AF6(Math.cos(t) * Math.cos(e)) * Math.cos(e),                // the array, made of vertical short dipoles
+};
+const POLS = {
+  v: { g: 90, p: 0 }, h: { g: 0, p: 0 }, s: { g: 45, p: 0 },
+  rhc: { g: 45, p: -90 }, lhc: { g: 45, p: 90 }, ell: { g: 30, p: -60 },
+};
+const CAM = {
+  iso: { yaw: 47 * DEG, pitch: 24 * DEG },
+  top: { yaw: 0, pitch: 90 * DEG },
+  los: { yaw: 90 * DEG, pitch: 0 },
+};
+
+const S = {
+  pat: 'beam', patFrom: 'beam', mix: 1,
+  pol: 'v', g: 90 * DEG, p: 0,
+  alpha: 25 * DEG, psi: 90 * DEG,
+  wt: 0.5, playing: !reduce,
+  yaw: CAM.iso.yaw, pitch: CAM.iso.pitch,
+  vis: { pat: 1, p3: 1, ray: 1, wave: 1, win: 1, rod: 1, ring: 0 },
+  hl: { a: 0, p: 0 },
+  ptsA: new Map(), ptsP: new Map(), ver: 0,
+  sweep: null,
+};
+
+// field strength in direction θ (antenna frame), blending while the pattern changes
+function F(t) {
+  const b = PATTERNS[S.pat](t);
+  if (S.mix >= 1) return b;
+  const a = PATTERNS[S.patFrom](t);
+  return a + (b - a) * S.mix;
+}
+function F3(t, e) {
+  const b = PATTERNS[S.pat](t, e);
+  if (S.mix >= 1) return b;
+  const a = PATTERNS[S.patFrom](t, e);
+  return a + (b - a) * S.mix;
+}
+// E at phase ph = ωt − kz, |E| = 1; components along x (horizontal) and y (vertical)
+function field(g, p, ph) { return [Math.cos(g) * Math.cos(ph), Math.sin(g) * Math.cos(ph + p)]; }
+// what a linear receiving antenna at angle ψ picks up: |cos γ cos ψ + sin γ e^{jφ} sin ψ|
+function pMatch(g, p, psi) {
+  const re = Math.cos(g) * Math.cos(psi) + Math.sin(g) * Math.cos(p) * Math.sin(psi);
+  const im = Math.sin(g) * Math.sin(p) * Math.sin(psi);
+  return Math.hypot(re, im);
+}
+const pm = psi => pMatch(S.g, S.p, psi);
+// ellipse: tilt τ, ellipticity angle χ (χ > 0 right-handed), semi-axes a ≥ b with a² + b² = 1
+function describe(g, p) {
+  const s2 = Math.sin(2 * g), c2 = Math.cos(2 * g);
+  const tau = 0.5 * Math.atan2(s2 * Math.cos(p), c2);
+  const chi = 0.5 * Math.asin(Math.max(-1, Math.min(1, -s2 * Math.sin(p))));
+  const chiDeg = Math.abs(chi) / DEG;
+  const kind = chiDeg < 0.3 ? 'linear' : chiDeg > 44.7 ? 'circular' : 'elliptical';
+  const hand = kind === 'linear' ? null : (chi > 0 ? 'right' : 'left');
+  return { tau, chi, kind, hand, a: Math.cos(chi), b: Math.abs(Math.sin(chi)) };
+}
+
+/* ---------- formatting ---------- */
+const MINUS = '−';
+const sgn = s => String(s).replace(/-/g, MINUS);
+const degN = d => ((d % 360) + 360) % 360;
+const wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
+const fmtDeg = rad => (Math.round(degN(rad / DEG)) % 360) + '°';
+const fmtDb = v => v < 1e-3 ? '< −60 dB' : sgn((20 * Math.log10(v)).toFixed(1)).replace(/^−0\.0$/, '0.0') + ' dB';
+
+/* ---------- tweens ---------- */
+const smooth = x => x * x * x * (10 - 15 * x + 6 * x * x);
+const tweens = [];
+function cancelTween(obj, key) {
+  for (let i = tweens.length - 1; i >= 0; i--)
+    if (tweens[i].obj === obj && tweens[i].key === key) { tweens[i].res(); tweens.splice(i, 1); }
+}
+function tween(obj, key, to, ms) {
+  cancelTween(obj, key);
+  if (reduce || ms <= 0 || obj[key] === to) { obj[key] = to; return Promise.resolve(); }
+  return new Promise(res => tweens.push({ obj, key, from: obj[key], to, ms, t0: performance.now(), res }));
+}
+function stepTweens(now) {
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i], x = Math.max(0, Math.min(1, (now - tw.t0) / tw.ms));
+    tw.obj[tw.key] = tw.from + (tw.to - tw.from) * smooth(x);
+    if (x >= 1) { tweens.splice(i, 1); tw.res(); }
+  }
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- canvas helpers ---------- */
+const redraws = [];
+function setupCanvas(id) {
+  const el = document.getElementById(id);
+  const o = { cv: el, ctx: el.getContext('2d'), w: 0, h: 0, dirty: true };
+  const fit = () => {
+    const r = el.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+    o.w = r.width; o.h = r.height;
+    el.width = Math.max(1, Math.round(r.width * d)); el.height = Math.max(1, Math.round(r.height * d));
+    o.ctx.setTransform(d, 0, 0, d, 0, 0);
+    o.dirty = true;
+  };
+  new ResizeObserver(fit).observe(el);
+  fit();
+  return o;
+}
+function alpha(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${Math.max(0, Math.min(1, a))})`;
+}
+function line(ctx, x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+function path(ctx, pts, close) {
+  ctx.beginPath();
+  pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
+  if (close) ctx.closePath();
+}
+function arrow(ctx, x1, y1, x2, y2, color, width, head = 10) {
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
+  if (L < 0.5) return;
+  const h = Math.min(head, L * 0.45), ux = dx / L, uy = dy / L;
+  line(ctx, x1, y1, x2 - ux * h * 0.7, y2 - uy * h * 0.7);
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - ux * h - uy * h * 0.42, y2 - uy * h + ux * h * 0.42);
+  ctx.lineTo(x2 - ux * h + uy * h * 0.42, y2 - uy * h - ux * h * 0.42);
+  ctx.closePath(); ctx.fill();
+}
+function headAt(ctx, x, y, dx, dy, color, h = 9) {
+  const L = Math.hypot(dx, dy); if (L < 1e-9) return;
+  const ux = dx / L, uy = dy / L;
+  ctx.fillStyle = color; ctx.beginPath();
+  ctx.moveTo(x + ux * h * 0.6, y + uy * h * 0.6);
+  ctx.lineTo(x - ux * h * 0.5 - uy * h * 0.45, y - uy * h * 0.5 + ux * h * 0.45);
+  ctx.lineTo(x - ux * h * 0.5 + uy * h * 0.45, y - uy * h * 0.5 - ux * h * 0.45);
+  ctx.closePath(); ctx.fill();
+}
+function mathLabel(ctx, txt, x, y, color, size = 18, align = 'center') {
+  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.textAlign = align;
+  ctx.font = `italic ${size}px ${FM}`; ctx.fillText(txt, x, y);
+}
+function uiText(ctx, txt, x, y, color, size = 12, align = 'center', weight = '', base = 'middle') {
+  ctx.fillStyle = color; ctx.textBaseline = base; ctx.textAlign = align;
+  ctx.font = `${weight} ${size}px ${FU}`; ctx.fillText(txt, x, y);
+}
+function halo(ctx, txt, x, y, color, font, align = 'center', base = 'middle') {
+  ctx.font = font; ctx.textAlign = align; ctx.textBaseline = base;
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineJoin = 'round'; ctx.strokeText(txt, x, y);
+  ctx.fillStyle = color; ctx.fillText(txt, x, y);
+}
+function mathHalo(ctx, segs, x, y, size, color, align = 'left') {
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+  const fonts = segs.map(([, it]) => `${it ? 'italic ' : ''}${size}px ${FM}`);
+  const ws = segs.map(([t], i) => { ctx.font = fonts[i]; return ctx.measureText(t).width; });
+  const total = ws.reduce((a, b) => a + b, 0);
+  let x0 = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+  segs.forEach(([t], i) => {
+    ctx.font = fonts[i];
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.strokeText(t, x0, y);
+    ctx.fillStyle = color; ctx.fillText(t, x0, y);
+    x0 += ws[i];
+  });
+}
+function dot(ctx, x, y, r, fill, stroke = '#fff', w = 1.5) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.lineWidth = w; ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+
+/* ================= 3D scene ================= */
+const V3 = setupCanvas('c3d');
+const FIT = (() => {
+  const a = [];
+  for (let k = 0; k < 24; k++) a.push([1.32 * Math.cos(TAU * k / 24), 1.32 * Math.sin(TAU * k / 24), 0]);
+  for (const y of [-WIN, WIN]) for (const z of [-WIN, WIN]) a.push([RR, y, z]);
+  a.push([RR + 0.62, 0, 0], [RR, 0.6, 0.6]);
+  return a;
+})();
+
+// Orthographic camera, z up: yaw about z, then pitch (elevation). The scene is fitted to the canvas.
+function makeProjector(o, extra = []) {
+  const ca = Math.cos(S.yaw), sa = Math.sin(S.yaw), cb = Math.cos(S.pitch), sb = Math.sin(S.pitch);
+  const rot = (x, y, z) => { const x1 = x * ca + y * sa, y1 = -x * sa + y * ca; return [x1, y1 * sb + z * cb, z * sb - y1 * cb]; };
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const q of FIT.concat(extra)) {
+    const r = rot(q[0], q[1], q[2]);
+    x0 = Math.min(x0, r[0]); x1 = Math.max(x1, r[0]); y0 = Math.min(y0, r[1]); y1 = Math.max(y1, r[1]);
+  }
+  const s = Math.min(o.w * 0.92 / (x1 - x0), o.h * 0.86 / (y1 - y0));
+  const ox = o.w / 2 - s * (x0 + x1) / 2, oy = o.h / 2 + s * (y0 + y1) / 2;
+  const P = (x, y, z) => { const r = rot(x, y, z); return [ox + r[0] * s, oy - r[1] * s, r[2]]; };
+  P.s = s;
+  P.view = [sa * cb, -ca * cb, sb];   // unit vector towards the viewer
+  return P;
+}
+// points on a circle (or arc) with centre c in the plane spanned by unit vectors e1, e2
+function circle3(P, c, e1, e2, r, n, t0 = 0, t1 = TAU) {
+  const pts = [];
+  for (let k = 0; k <= n; k++) {
+    const t = t0 + (t1 - t0) * k / n, a = r * Math.cos(t), b = r * Math.sin(t);
+    pts.push(P(c[0] + e1[0] * a + e2[0] * b, c[1] + e1[1] * a + e2[1] * b, c[2] + e1[2] * a + e2[2] * b));
+  }
+  return pts;
+}
+function arcArrow(ctx, pts, color, w, head) {
+  ctx.strokeStyle = color; ctx.lineWidth = w; path(ctx, pts.slice(0, -1)); ctx.stroke();
+  const a = pts[pts.length - 3], b = pts[pts.length - 1];
+  headAt(ctx, b[0], b[1], b[0] - a[0], b[1] - a[1], color, head);
+}
+
+// A small window in the plane spanned by u (horizontal across the line of sight) and v (vertical),
+// with the path of the tip of E, scaled by A, and the E vector now.
+function drawWindow(ctx, P, c, u, v, half, A, a, lw, axes, under) {
+  const Wp = (s, t) => P(c[0] + u[0] * s + v[0] * t, c[1] + u[1] * s + v[1] * t, c[2] + u[2] * s + v[2] * t);
+  const q = [Wp(-half, -half), Wp(half, -half), Wp(half, half), Wp(-half, half)];
+  path(ctx, q, true);
+  ctx.fillStyle = alpha('#ffffff', 0.82 * a); ctx.fill();
+  ctx.strokeStyle = alpha(C.pol, 0.5 * a); ctx.lineWidth = 1.1; ctx.stroke();
+  const o0 = Wp(0, 0), pu = Wp(1, 0), pv = Wp(0, 1);
+  const facing = Math.abs((pu[0] - o0[0]) * (pv[1] - o0[1]) - (pu[1] - o0[1]) * (pv[0] - o0[0])) / (P.s * P.s);
+  if (axes) {
+    ctx.strokeStyle = alpha(C.muted, 0.3 * a); ctx.lineWidth = 1;
+    let p0 = Wp(-half, 0), p1 = Wp(half, 0); line(ctx, p0[0], p0[1], p1[0], p1[1]);
+    p0 = Wp(0, -half); p1 = Wp(0, half); line(ctx, p0[0], p0[1], p1[0], p1[1]);
+  }
+  if (under) under();
+  if (A < 1e-3) return;
+  path(ctx, circle3(P, c, u, v, A, 64));
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = alpha(C.pat, 0.8 * a); ctx.lineWidth = 1.3; ctx.stroke(); ctx.setLineDash([]);
+  const { g, p, wt } = S;
+  const tr = [];
+  for (let k = 0; k <= 96; k++) { const f = field(g, p, TAU * k / 96); tr.push(Wp(A * f[0], A * f[1])); }
+  ctx.strokeStyle = alpha(C.pol, 0.8 * a); ctx.lineWidth = lw; path(ctx, tr); ctx.stroke();
+  const px = A * P.s * Math.sqrt(facing);   // rough size of the curve on screen
+  if (facing > 0.18 && px > 6 && describe(g, p).kind !== 'linear') for (const ph of [0.3 * Math.PI, 1.3 * Math.PI]) {
+    const f0 = field(g, p, ph), f1 = field(g, p, ph + 0.06), q0 = Wp(A * f0[0], A * f0[1]), q1 = Wp(A * f1[0], A * f1[1]);
+    headAt(ctx, q0[0], q0[1], q1[0] - q0[0], q1[1] - q0[1], alpha(C.pol, 0.9 * a), Math.min(5 + lw * 1.6, px * 0.45));
+  }
+  const f = field(g, p, wt), t = Wp(A * f[0], A * f[1]);
+  arrow(ctx, o0[0], o0[1], t[0], t[1], alpha(C.pol, a), lw + 0.7, Math.min(6 + lw * 1.8, Math.max(4, px * 0.5)));
+}
+
+// The 3D pattern as a surface: distance from the antenna = amplitude in that direction. Rotates with the turntable.
+const N_AZ = 48, N_EL = 24;
+function patternSurface(al) {
+  const rows = [];
+  let zmax = 0;
+  for (let i = 0; i <= N_AZ; i++) {
+    const t = TAU * i / N_AZ, b = t - al, cb = Math.cos(b), sb = Math.sin(b), row = [];
+    for (let j = 0; j <= N_EL; j++) {
+      const e = -HALF + Math.PI * j / N_EL, f = F3(t, e), h = f * Math.cos(e);
+      const v = [h * cb, h * sb, f * Math.sin(e)];
+      zmax = Math.max(zmax, Math.abs(v[2]));
+      row.push(v);
+    }
+    rows.push(row);
+  }
+  return { rows, zmax };
+}
+function drawSurface(ctx, P, rows, a) {
+  const V = P.view, Lr = [V[0] * 0.7 - 0.25, V[1] * 0.7 + 0.2, V[2] * 0.7 + 0.7], Ll = Math.hypot(Lr[0], Lr[1], Lr[2]);
+  const L = Lr.map(c => c / Ll);
+  const pr = rows.map(r => r.map(v => P(v[0], v[1], v[2])));
+  const quads = [];
+  for (let i = 0; i < N_AZ; i++) for (let j = 0; j < N_EL; j++) {
+    const v00 = rows[i][j], v10 = rows[i + 1][j], v11 = rows[i + 1][j + 1], v01 = rows[i][j + 1];
+    const d1 = [v11[0] - v00[0], v11[1] - v00[1], v11[2] - v00[2]], d2 = [v01[0] - v10[0], v01[1] - v10[1], v01[2] - v10[2]];
+    const n = [d1[1] * d2[2] - d1[2] * d2[1], d1[2] * d2[0] - d1[0] * d2[2], d1[0] * d2[1] - d1[1] * d2[0]];
+    const nl = Math.hypot(n[0], n[1], n[2]);
+    if (nl < 1e-7) continue;
+    const q = [pr[i][j], pr[i + 1][j], pr[i + 1][j + 1], pr[i][j + 1]];
+    quads.push({ q, d: (q[0][2] + q[1][2] + q[2][2] + q[3][2]) / 4, l: Math.abs(n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / nl });
+  }
+  quads.sort((x, y) => x.d - y.d);   // far side first
+  ctx.lineWidth = 0.6;
+  for (const { q, l } of quads) {
+    const k = 0.25 + 0.75 * l;        // deep blue in shadow, pale blue in the light
+    path(ctx, q, true);
+    ctx.fillStyle = `rgba(${Math.round(30 + 175 * k)},${Math.round(64 + 158 * k)},${Math.round(175 + 77 * k)},${0.5 * a})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(37,99,235,${0.15 * a})`; ctx.stroke();
+  }
+}
+
+function draw3D() {
+  const o = V3, ctx = o.ctx;
+  if (!o.w) return;
+  ctx.clearRect(0, 0, o.w, o.h);
+  const { alpha: al, psi, g, p, wt, vis, hl } = S;
+  const surf = vis.p3 > 0.01 ? patternSurface(al) : null;
+  const zext = surf ? surf.zmax * vis.p3 : 0;           // the turntable axis grows to stay above the 3D pattern
+  const ringZ = Math.max(0.62, zext + 0.16);
+  const P = makeProjector(o, [[0, 0, ringZ + 0.24], [0, 0, -Math.max(0.4, zext + 0.06)]]);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], O3 = [0, 0, 0];
+  // antenna frame → world: the receiver is at world azimuth 0 and sees the antenna at angle α
+  const ant = (th, r, z = 0) => { const b = th - al; return P(r * Math.cos(b), r * Math.sin(b), z); };
+  const Fv = F(al);
+
+  // horizontal plane, with the antenna's polar grid
+  path(ctx, circle3(P, O3, X, Y, 1.32, 96), true);
+  ctx.fillStyle = alpha(C.ink, 0.03); ctx.fill();
+  ctx.strokeStyle = alpha(C.ink, 0.12); ctx.lineWidth = 1; ctx.stroke();
+  for (const r of [0.25, 0.5, 0.75, 1]) {
+    path(ctx, circle3(P, O3, X, Y, r, 72)); ctx.strokeStyle = alpha(C.ink, r === 1 ? 0.15 : 0.07); ctx.stroke();
+  }
+  ctx.strokeStyle = alpha(C.ink, 0.07);
+  for (let k = 0; k < 12; k++) { const a = ant(k * 30 * DEG, 0.2), b = ant(k * 30 * DEG, 1); line(ctx, a[0], a[1], b[0], b[1]); }
+  const flat = Math.min(1, Math.max(0, (Math.sin(S.pitch) - 0.08) * 5));   // 0 when the plane is seen edge-on
+  if (flat > 0.01) for (const d of [0, 90, 180, 270]) {
+    const q = ant(d * DEG, 1.17);
+    uiText(ctx, d + '°', q[0], q[1], alpha(C.muted, (0.35 + 0.6 * vis.pat) * flat), 12);
+  }
+
+  // the 3D pattern, then its horizontal cut (what the turntable measures) on top
+  if (surf) drawSurface(ctx, P, surf.rows, vis.p3 * Math.max(0.35, vis.pat));
+  if (vis.pat > 0.01) {
+    const pts = [];
+    for (let i = 0; i <= 240; i++) { const t = TAU * i / 240; pts.push(ant(t, F(t))); }
+    path(ctx, pts, true);
+    ctx.fillStyle = alpha(C.pat, 0.14 * vis.pat); ctx.fill();
+    ctx.strokeStyle = alpha(C.pat, vis.pat); ctx.lineWidth = 2.3; ctx.stroke();
+  }
+
+  // amplitude per direction: one arrow every 30°, as long as the pattern in that direction (none in a null)
+  if (vis.pat > 0.01) for (let k = 0; k < 12; k++) {
+    const th = k * 30 * DEG, f = F(th);
+    if (f < 0.04) continue;
+    const a = ant(th, 0), b = ant(th, f);
+    arrow(ctx, a[0], a[1], b[0], b[1], alpha(C.pat, 0.62 * vis.pat), 1.7, Math.min(9, 4 + 7 * f));
+  }
+
+  // turntable (with its index mark at the antenna's 0°), antenna and the turntable axis (rotation α)
+  path(ctx, circle3(P, O3, X, Y, 0.11, 40), true);
+  ctx.fillStyle = '#e8eaee'; ctx.fill(); ctx.strokeStyle = alpha(C.muted, 0.8); ctx.lineWidth = 1.2; ctx.stroke();
+  { const f0 = ant(0, 0), f1 = ant(0, 0.11); ctx.strokeStyle = C.rx; ctx.lineWidth = 2.6; line(ctx, f0[0], f0[1], f1[0], f1[1]); }
+  const ka = 0.3 + 0.7 * hl.a;
+  {
+    const a0 = P(0, 0, -Math.max(0.42, zext + 0.08)), a1 = P(0, 0, ringZ + 0.22);
+    ctx.setLineDash([5, 5]); ctx.strokeStyle = alpha(C.pat, ka); ctx.lineWidth = 1.4 + hl.a;
+    line(ctx, a0[0], a0[1], a1[0], a1[1]); ctx.setLineDash([]);
+    const m0 = P(0, 0, 0), m1 = P(0, 0, 0.24);
+    ctx.strokeStyle = C.rx; ctx.lineWidth = 3.2; line(ctx, m0[0], m0[1], m1[0], m1[1]);
+    dot(ctx, m1[0], m1[1], 4, C.rx);
+    arcArrow(ctx, circle3(P, [0, 0, ringZ], X, Y, 0.17, 40, 1.2, 1.2 - 1.6 * Math.PI), alpha(C.pat, ka), 1.8 + hl.a, 8 + 2 * hl.a);
+    mathLabel(ctx, 'α', a1[0] + 16, a1[1] + 4, alpha(C.patInk, ka), 19);
+    const rc = P(RR, 0, 0), hide = Math.hypot(m1[0] - rc[0], m1[1] - rc[1]) - WIN * P.s * 1.5;
+    const la = Math.max(0, Math.min(1, hide / 30));
+    if (la > 0.01) halo(ctx, 'antenna', m1[0] - 12, m1[1] - 2, alpha(C.muted, 0.95 * la), `12px ${FU}`, 'right');
+  }
+
+  // line of sight; the window at the receiver is drawn in front of or behind the wave, depending on the camera
+  const kp = 0.3 + 0.7 * hl.p;
+  const L0 = P(0.2, 0, 0), L1 = P(RR, 0, 0), L2 = P(RR + 0.62, 0, 0);
+  const winFront = P(RR, 0, 0)[2] >= P(RR - 0.5, 0, 0)[2];
+  const drawRayBack = () => {
+    if (vis.ray < 0.01) return;
+    ctx.setLineDash([6, 5]); ctx.lineWidth = 1.4;
+    ctx.strokeStyle = alpha(C.muted, 0.6 * vis.ray); line(ctx, L0[0], L0[1], L1[0], L1[1]);
+    if (hl.p > 0.01) { ctx.strokeStyle = alpha(C.pol, hl.p * vis.ray); ctx.lineWidth = 2; line(ctx, L0[0], L0[1], L1[0], L1[1]); }
+    ctx.setLineDash([]);
+  };
+  // the amplitude in the direction of the receiver, with its value
+  const drawAmp = () => {
+    if (vis.pat < 0.01 || Fv < 0.02) return;
+    const b = P(0, 0, 0), t = P(Fv, 0, 0), dx = t[0] - b[0], dy = t[1] - b[1], L = Math.hypot(dx, dy);
+    if (L < 8) return;
+    arrow(ctx, b[0], b[1], t[0], t[1], alpha(C.pat, vis.pat), 3.6, 13);
+    let nx = dy / L, ny = -dx / L;
+    if (ny > 0) { nx = -nx; ny = -ny; }
+    mathHalo(ctx, [['F', 1], ['(', 0], ['α', 1], [') = ' + Fv.toFixed(2), 0]], t[0] + nx * 16 + 4, t[1] + ny * 16, 15, alpha(C.patInk, vis.pat), 'left');
+  };
+  const drawWave = () => {
+    if (vis.wave < 0.01 || Fv < 1e-3) return;
+    const A = AMP * Fv, N = 60, r0 = 1.12, tips = [];
+    for (let i = 0; i <= N; i++) {
+      const r = r0 + (RR - r0) * i / N, f = field(g, p, wt - TAU * (r - RR) / LAMBDA);
+      const b = P(r, 0, 0), t = P(r, A * f[0], A * f[1]);
+      tips.push(t);
+      if (i % 3 === 0 && i < N) { ctx.strokeStyle = alpha(C.pol, 0.4 * vis.wave); ctx.lineWidth = 1; line(ctx, b[0], b[1], t[0], t[1]); }
+    }
+    ctx.strokeStyle = alpha(C.pol, 0.85 * vis.wave); ctx.lineWidth = 2; path(ctx, tips); ctx.stroke();
+  };
+  const drawRing = () => {
+    if (vis.ring < 0.01) return;
+    const items = [];
+    for (let k = 0; k < 8; k++) {
+      const th = k * 45 * DEG;
+      if (Math.abs(wrapPi(th - al)) < 40 * DEG) continue;   // the receiver already shows this direction
+      const b = th - al, c = [RING_R * Math.cos(b), RING_R * Math.sin(b), 0];
+      items.push({ th, c, u: [-Math.sin(b), Math.cos(b), 0], d: P(c[0], c[1], c[2])[2] });
+    }
+    items.sort((a, b) => a.d - b.d);
+    for (const it of items) drawWindow(ctx, P, it.c, it.u, Z, RING_W, RING_W * 0.88 * F(it.th), vis.ring, 1.5, false);
+  };
+  const drawReceiver = () => {
+    const rod = () => {
+      if (vis.rod < 0.01) return;
+      const c = Math.cos(psi), s = Math.sin(psi), L = WIN * 1.1, gap = 0.03;
+      const R = t => P(RR, t * c, t * s);
+      ctx.strokeStyle = alpha(C.rx, 0.8 * vis.rod); ctx.lineWidth = 4.2;
+      let a = R(gap), b = R(L); line(ctx, a[0], a[1], b[0], b[1]);
+      a = R(-gap); b = R(-L); line(ctx, a[0], a[1], b[0], b[1]);
+    };
+    if (vis.win > 0.01) {
+      drawWindow(ctx, P, [RR, 0, 0], Y, Z, WIN, AMP * Fv, vis.win, 2.4, true, rod);
+      const lb = P(RR, 0, -WIN);
+      halo(ctx, 'receiver', lb[0], lb[1] + 14, C.muted, `12px ${FU}`);
+    } else rod();
+    // rotation ψ: about the line of sight, drawn in the window plane
+    const arc = circle3(P, [RR, 0, 0], Y, Z, WIN * 1.5, 24, 14 * DEG, 76 * DEG);
+    arcArrow(ctx, arc, alpha(C.pol, kp * Math.max(vis.win, vis.rod)), 1.8 + hl.p, 8 + 2 * hl.p);
+    const lp = P(RR, WIN * 1.78 * Math.cos(45 * DEG), WIN * 1.78 * Math.sin(45 * DEG));
+    mathLabel(ctx, 'ψ', lp[0], lp[1], alpha(C.polInk, kp * Math.max(vis.win, vis.rod)), 19);
+  };
+  const drawRayFront = () => {
+    if (vis.ray < 0.01) return;
+    ctx.setLineDash([6, 5]); ctx.lineWidth = 1.4;
+    ctx.strokeStyle = alpha(C.muted, 0.6 * vis.ray);
+    const Lh = P(RR + 0.5, 0, 0);
+    line(ctx, L1[0], L1[1], Lh[0], Lh[1]);
+    if (hl.p > 0.01) { ctx.strokeStyle = alpha(C.pol, hl.p * vis.ray); ctx.lineWidth = 2; line(ctx, L1[0], L1[1], Lh[0], Lh[1]); }
+    ctx.setLineDash([]);
+    const col = hl.p > 0.5 ? alpha(C.pol, vis.ray) : alpha(C.muted, 0.8 * vis.ray);
+    arrow(ctx, Lh[0], Lh[1], L2[0], L2[1], col, 1.6, 9);
+    const d = Math.hypot(L2[0] - L1[0], L2[1] - L1[1]);
+    if (d > 20) halo(ctx, 'line of sight', L2[0], L2[1] - 13, alpha(C.muted, vis.ray), `12px ${FU}`, 'right');
+  };
+
+  drawRayBack();
+  drawAmp();
+  drawRing();
+  if (winFront) { drawWave(); drawReceiver(); drawRayFront(); }
+  else { drawRayFront(); drawReceiver(); drawWave(); }
+}
+
+// drag to orbit
+{
+  const el = V3.cv; let drag = null;
+  el.addEventListener('pointerdown', e => {
+    drag = { x: e.clientX, y: e.clientY, yaw: S.yaw, pitch: S.pitch };
+    cancelTween(S, 'yaw'); cancelTween(S, 'pitch');
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener('pointermove', e => {
+    if (!drag) return;
+    markCam(null);
+    S.yaw = drag.yaw - (e.clientX - drag.x) * 0.008;
+    S.pitch = Math.max(-10 * DEG, Math.min(90 * DEG, drag.pitch + (e.clientY - drag.y) * 0.008));
+  });
+  const end = () => { drag = null; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+
+/* ================= radiation pattern plot ================= */
+const VP = setupCanvas('cpat');
+function polarGrid(ctx, cx, cy, R, labels, every = 30, skip = null) {
+  ctx.lineWidth = 1;
+  for (let d = 0; d < 360; d += every) {
+    ctx.strokeStyle = d % 90 === 0 ? '#dde1e6' : '#eceef1';
+    line(ctx, cx, cy, cx + R * Math.cos(d * DEG), cy - R * Math.sin(d * DEG));
+  }
+  for (const r of [0.25, 0.5, 0.75, 1]) {
+    ctx.beginPath(); ctx.arc(cx, cy, r * R, 0, TAU);
+    ctx.strokeStyle = r === 1 ? '#9aa3ae' : '#e4e7eb'; ctx.lineWidth = r === 1 ? 1.25 : 1; ctx.stroke();
+  }
+  if (labels) for (let d = 0; d < 360; d += labels) {
+    if (skip !== null && Math.abs(wrapPi(d * DEG - skip)) < 9 * DEG) continue;   // the receiver marker sits here
+    uiText(ctx, d + '°', cx + (R + 17) * Math.cos(d * DEG), cy - (R + 15) * Math.sin(d * DEG), C.muted, 11.5);
+  }
+}
+function drawPat() {
+  const o = VP, ctx = o.ctx, W = o.w, H = o.h;
+  if (!W) return;
+  ctx.clearRect(0, 0, W, H);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.39;
+  polarGrid(ctx, cx, cy, R, 30, 30, S.alpha);
+  ctx.font = `11px ${FU}`; ctx.fillStyle = C.faint; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('0.5', cx + 4, cy - 0.5 * R + 2); ctx.fillText('1', cx + 4, cy - R + 2);
+
+  const pts = [];
+  for (let i = 0; i <= 360; i++) { const t = TAU * i / 360, r = F(t) * R; pts.push([cx + r * Math.cos(t), cy - r * Math.sin(t)]); }
+  path(ctx, pts, true);
+  ctx.fillStyle = alpha(C.pat, 0.13); ctx.fill();
+  ctx.strokeStyle = C.pat; ctx.lineWidth = 2.4; ctx.stroke();
+
+  // direction of the receiver
+  const a = S.alpha, ca = Math.cos(a), sa = Math.sin(a);
+  ctx.setLineDash([4, 4]); ctx.strokeStyle = alpha(C.rx, 0.45); ctx.lineWidth = 1.2;
+  line(ctx, cx, cy, cx + R * ca, cy - R * sa); ctx.setLineDash([]);
+  {
+    const tx = cx + (R + 3) * ca, ty = cy - (R + 3) * sa, h = 10;
+    ctx.fillStyle = C.rx; ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx + ca * h * 1.5 - sa * h * 0.7, ty - sa * h * 1.5 - ca * h * 0.7);
+    ctx.lineTo(tx + ca * h * 1.5 + sa * h * 0.7, ty - sa * h * 1.5 + ca * h * 0.7);
+    ctx.closePath(); ctx.fill();
+  }
+  // the amplitude towards the receiver
+  {
+    const Fa = F(a), tx = cx + Fa * R * ca, ty = cy - Fa * R * sa;
+    if (Fa > 0.02) arrow(ctx, cx, cy, tx, ty, C.pat, 3.4, 12);
+    const lr = Math.max(0.55 * Fa, 0.5) * R;   // beside the middle of the arrow, or further out along the ray when the arrow is short
+    const mx = cx + lr * ca, my = cy - lr * sa;
+    mathHalo(ctx, [['F', 1], ['(', 0], ['α', 1], [') = ' + Fa.toFixed(2), 0]], mx - sa * 17, my - ca * 17, 15, C.patInk, ca < -0.3 ? 'left' : ca > 0.3 ? 'right' : 'center');
+  }
+  // measured readings
+  for (const [d, v] of S.ptsA) dot(ctx, cx + v * R * Math.cos(d * DEG), cy - v * R * Math.sin(d * DEG), 3.6, C.ink);
+  // the reading right now
+  const rv = F(a) * pm(S.psi);
+  ctx.beginPath(); ctx.arc(cx + rv * R * ca, cy - rv * R * sa, 5.5, 0, TAU);
+  ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
+}
+
+/* ================= polarisation at the receiver ================= */
+const VQ = setupCanvas('cpol');
+function drawPol() {
+  const o = VQ, ctx = o.ctx, W = o.w, H = o.h;
+  if (!W) return;
+  ctx.clearRect(0, 0, W, H);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const { g, p, wt, psi } = S, D = describe(g, p), Fv = F(S.alpha);
+  const cx = W / 2, cy = H / 2 + 6, R = Math.min(W, H) * 0.355;
+  const at = (x, y) => [cx + R * x, cy - R * y];
+
+  // axes and the unit circle (field in the main beam)
+  const axisCol = alpha(C.muted, 0.7);
+  arrow(ctx, cx - R * 1.2, cy, cx + R * 1.24, cy, axisCol, 1.3, 9);
+  arrow(ctx, cx, cy + R * 1.18, cx, cy - R * 1.24, axisCol, 1.3, 9);
+  mathLabel(ctx, 'x', cx + R * 1.24 - 2, cy + 15, C.muted, 18);
+  uiText(ctx, 'horizontal', cx + R * 1.24 + 4, cy + 32, C.faint, 11.5, 'right');
+  mathLabel(ctx, 'y', cx + 14, cy - R * 1.24 + 4, C.muted, 18);
+  uiText(ctx, 'vertical', cx + 24, cy - R * 1.24 + 5, C.faint, 11.5, 'left');
+  ctx.setLineDash([2, 5]); ctx.strokeStyle = alpha(C.muted, 0.35); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  // the amplitude arriving from this direction, set by the pattern
+  if (Fv > 0.01) {
+    ctx.setLineDash([6, 4]); ctx.strokeStyle = alpha(C.pat, 0.85); ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(cx, cy, Fv * R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    const q = 0.75 * Math.PI, rl = Fv * R + 8;
+    mathHalo(ctx, [['|', 0], ['E', 1], ['| = ', 0], ['F', 1], ['(', 0], ['α', 1], [')', 0]], cx + rl * Math.cos(q), cy - rl * Math.sin(q), 15, C.patInk, 'right');
+  }
+  // z towards the viewer
+  {
+    const zx = 22, zy = 22;
+    ctx.strokeStyle = C.muted; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(zx, zy, 8, 0, TAU); ctx.stroke();
+    dot(ctx, zx, zy, 2.4, C.muted, null);
+    mathLabel(ctx, 'z', zx + 18, zy, C.muted, 17, 'left');
+    uiText(ctx, 'line of sight, towards you', zx + 30, zy + 1, C.faint, 11.5, 'left');
+  }
+
+  // polarisation pattern: the reading for every receiver angle
+  {
+    const pp = [];
+    for (let k = 0; k <= 180; k++) { const t = TAU * k / 180, r = Fv * pMatch(g, p, t); pp.push(at(r * Math.cos(t), r * Math.sin(t))); }
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = alpha(C.polInk, 0.75); ctx.lineWidth = 1.5;
+    path(ctx, pp, true); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // receiving antenna at angle ψ
+  const c = Math.cos(psi), s = Math.sin(psi), L = R * 1.1, gap = 5;
+  ctx.strokeStyle = alpha(C.rx, 0.78); ctx.lineWidth = 5;
+  line(ctx, cx + c * gap, cy - s * gap, cx + c * L, cy - s * L);
+  line(ctx, cx - c * gap, cy + s * gap, cx - c * L, cy + s * L);
+
+  // path of the tip of E, its sense of rotation, and a fading trail
+  const tipAt = ph => { const f = field(g, p, ph); return at(Fv * f[0], Fv * f[1]); };
+  {
+    const tr = [];
+    for (let k = 0; k <= 140; k++) tr.push(tipAt(TAU * k / 140));
+    ctx.strokeStyle = alpha(C.pol, 0.5); ctx.lineWidth = 1.8; path(ctx, tr); ctx.stroke();
+    if (D.kind !== 'linear' && Fv > 0.05) for (const ph of [HALF, 3 * HALF]) {
+      const q0 = tipAt(ph), q1 = tipAt(ph + 0.05);
+      headAt(ctx, q0[0], q0[1], q1[0] - q0[0], q1[1] - q0[1], alpha(C.pol, 0.85), 11);
+    }
+    const K = 60;
+    for (let k = K; k > 0; k--) {
+      const a = tipAt(wt - 0.85 * TAU * k / K), b = tipAt(wt - 0.85 * TAU * (k - 1) / K);
+      ctx.strokeStyle = alpha(C.pol, (1 - k / K) * 0.95); ctx.lineWidth = 3.2; line(ctx, a[0], a[1], b[0], b[1]);
+    }
+  }
+
+  // what the receiving antenna picks up: the part of E along it
+  const f = field(g, p, wt), E = [Fv * f[0], Fv * f[1]], proj = E[0] * c + E[1] * s;
+  const tip = at(E[0], E[1]), foot = at(proj * c, proj * s);
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = alpha(C.rx, 0.55); ctx.lineWidth = 1.2;
+  line(ctx, tip[0], tip[1], foot[0], foot[1]); ctx.setLineDash([]);
+  const rv = Fv * pMatch(g, p, psi);
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+  for (const sg of [-1, 1]) {
+    const q = at(sg * rv * c, sg * rv * s);
+    line(ctx, q[0] - s * 8, q[1] - c * 8, q[0] + s * 8, q[1] + c * 8);
+  }
+  arrow(ctx, cx, cy, tip[0], tip[1], C.pol, 3.2, 12);
+  dot(ctx, tip[0], tip[1], 4, C.pol, null);
+  dot(ctx, foot[0], foot[1], 4.6, C.ink);
+
+  // measured readings
+  for (const [d, v] of S.ptsP) { const q = at(v * Math.cos(d * DEG), v * Math.sin(d * DEG)); dot(ctx, q[0], q[1], 3.6, C.ink); }
+
+  // kind and sense of rotation
+  const col = D.kind === 'linear' ? C.muted : D.hand === 'right' ? C.rh : C.lh;
+  const txt = D.kind === 'linear' ? 'LINEAR' : (D.hand === 'right' ? 'RIGHT-HANDED ↺' : 'LEFT-HANDED ↻');
+  uiText(ctx, txt, W - 12, H - 10, col, 12.5, 'right', '600', 'alphabetic');
+}
+
+/* ================= look-alike pair ================= */
+const MA = setupCanvas('cmA'), MB = setupCanvas('cmB');
+function drawMini(o, kind) {
+  const ctx = o.ctx, W = o.w, H = o.h;
+  if (!W) return;
+  ctx.clearRect(0, 0, W, H);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.34;
+  polarGrid(ctx, cx, cy, R, 0, 30);
+  if (W >= 190) { uiText(ctx, '0°', cx + R + 5, cy, C.muted, 11, 'left'); uiText(ctx, '180°', cx - R - 5, cy, C.muted, 11, 'right'); }
+  uiText(ctx, '270°', cx, cy + R + 12, C.muted, 11);
+  const col = kind === 'pat' ? C.pat : C.pol;
+  const pts = [];
+  for (let i = 0; i <= 240; i++) { const t = TAU * i / 240, r = Math.abs(Math.cos(t)) * R; pts.push([cx + r * Math.cos(t), cy - r * Math.sin(t)]); }
+  path(ctx, pts, true);
+  ctx.fillStyle = alpha(col, 0.14); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2.3; ctx.stroke();
+  if (kind === 'pat') {
+    ctx.setLineDash([3, 4]); ctx.strokeStyle = alpha(C.pat, 0.6); ctx.lineWidth = 1.3;
+    line(ctx, cx, cy, cx, cy - R); ctx.setLineDash([]);
+    dot(ctx, cx, cy, 4.5, C.rx);
+    halo(ctx, '90°: nothing radiated', cx, cy - R - 13, C.patInk, `600 11.5px ${FU}`);
+  } else {
+    // the wave: E along x at full strength; the receiving antenna turned to ψ = 90°
+    ctx.strokeStyle = C.pol; ctx.lineWidth = 2;
+    arrow(ctx, cx, cy, cx + R * 0.98, cy, C.pol, 2.2, 9);
+    arrow(ctx, cx, cy, cx - R * 0.98, cy, C.pol, 2.2, 9);
+    ctx.strokeStyle = alpha(C.rx, 0.8); ctx.lineWidth = 4.5;
+    line(ctx, cx, cy - 4, cx, cy - R * 0.92); line(ctx, cx, cy + 4, cx, cy + R * 0.92);
+    halo(ctx, '90°: antenna ⟂ E', cx, cy - R - 13, C.polInk, `600 11.5px ${FU}`);
+  }
+}
+
+/* ================= controls ================= */
+const $ = id => document.getElementById(id);
+const alphaEl = $('alpha'), psiEl = $('psi'), playBtn = $('play'), tourBtn = $('tour'), cap = $('caption');
+const sweepA = $('sweepA'), sweepP = $('sweepP');
+const boxes = { p3: $('show3d'), wave: $('showWave'), ring: $('showRing') };
+const patBtns = [...document.querySelectorAll('#patSeg button')];
+const polBtns = [...document.querySelectorAll('#polBtns button')];
+let lastA = -1e9, lastP = -1e9;
+
+function glyph(fn, color) {
+  let d = '';
+  for (let k = 0; k <= 72; k++) {
+    const [x, y] = fn(TAU * k / 72);
+    d += (k ? 'L' : 'M') + (11 + 8.5 * x).toFixed(2) + ' ' + (11 - 8.5 * y).toFixed(2);
+  }
+  return `<svg viewBox="0 0 22 22" aria-hidden="true"><path d="${d}Z" fill="${alpha(color, 0.15)}" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+}
+patBtns.forEach(b => {
+  const f = PATTERNS[b.dataset.k];
+  b.insertAdjacentHTML('afterbegin', glyph(t => [f(t) * Math.cos(t), f(t) * Math.sin(t)], C.pat));
+  b.addEventListener('click', () => { stopTour(); stopSweep(); setPattern(b.dataset.k); });
+});
+polBtns.forEach(b => {
+  const q = POLS[b.dataset.k], g = q.g * DEG, p = q.p * DEG, D = describe(g, p);
+  const col = D.kind === 'linear' ? C.polInk : D.hand === 'right' ? C.rh : C.lh;
+  b.insertAdjacentHTML('afterbegin', glyph(t => [Math.cos(g) * Math.cos(t), Math.sin(g) * Math.cos(t + p)], col).replace(/fill="[^"]+"/, 'fill="none"'));
+  b.addEventListener('click', () => { stopTour(); stopSweep(); setPol(b.dataset.k); });
+});
+
+function clearPts() { S.ptsA.clear(); S.ptsP.clear(); S.ver++; }
+function setPattern(k, ms = 750) {
+  if (k === S.pat && S.mix >= 1) return;
+  S.patFrom = S.mix >= 0.5 ? S.pat : S.patFrom; S.pat = k; S.mix = 0;
+  tween(S, 'mix', 1, ms);
+  clearPts(); markButtons();
+}
+function setPol(k, ms = 900) {
+  S.pol = k;
+  tween(S, 'g', POLS[k].g * DEG, ms); tween(S, 'p', POLS[k].p * DEG, ms);
+  clearPts(); markButtons();
+}
+function markButtons() {
+  patBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.pat ? 'true' : 'false'));
+  polBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.pol ? 'true' : 'false'));
+  const q = POLS[S.pol];
+  $('gp').innerHTML = q.g === 0 || q.g === 90
+    ? `<i>γ</i> = ${q.g}° (any <i>φ</i>)`
+    : `<i>γ</i> = ${q.g}°, <i>φ</i> = ${sgn(q.p)}°`;
+}
+// receiver angle along the major axis of the ellipse (any angle works for circular polarisation)
+function alignedPsi() {
+  const q = POLS[S.pol], D = describe(q.g * DEG, q.p * DEG);
+  if (D.kind === 'circular') return S.psi;
+  return D.tau + Math.round((S.psi - D.tau) / Math.PI) * Math.PI;
+}
+
+alphaEl.addEventListener('input', () => {
+  stopTour(false); stopSweep(); cancelTween(S, 'alpha');
+  S.alpha = +alphaEl.value * DEG; lastA = performance.now();
+  if (S.ptsP.size) { S.ptsP.clear(); S.ver++; }
+});
+psiEl.addEventListener('input', () => {
+  stopTour(false); stopSweep(); cancelTween(S, 'psi');
+  S.psi = +psiEl.value * DEG; lastP = performance.now();
+  if (S.ptsA.size) { S.ptsA.clear(); S.ver++; }
+});
+$('align').addEventListener('click', () => {
+  stopTour(false); stopSweep();
+  lastP = performance.now() + 600;
+  tween(S, 'psi', alignedPsi(), 700).then(() => { S.psi = degN(S.psi / DEG) * DEG; });
+  if (S.ptsA.size) { S.ptsA.clear(); S.ver++; }
+});
+$('clrA').addEventListener('click', () => { S.ptsA.clear(); S.ver++; });
+$('clrP').addEventListener('click', () => { S.ptsP.clear(); S.ver++; });
+sweepA.addEventListener('click', () => { const on = S.sweep && S.sweep.kind === 'a'; stopTour(false); stopSweep(); if (!on) sweep('a'); });
+sweepP.addEventListener('click', () => { const on = S.sweep && S.sweep.kind === 'p'; stopTour(false); stopSweep(); if (!on) sweep('p'); });
+
+function updatePlay() { playBtn.textContent = S.playing ? 'Pause' : 'Play'; }
+playBtn.addEventListener('click', () => { S.playing = !S.playing; updatePlay(); });
+for (const k in boxes) boxes[k].addEventListener('change', () => {
+  const on = boxes[k].checked;
+  stopTour(false); boxes[k].checked = on;
+  tween(S.vis, k, on ? 1 : 0, 400);
+});
+
+// camera
+const camBtns = { iso: $('camIso'), top: $('camTop'), los: $('camLos') };
+function markCam(c) { for (const k in camBtns) camBtns[k].setAttribute('aria-pressed', CAM[k] === c ? 'true' : 'false'); }
+function camTo(c, ms = 1400) {
+  S.yaw = Math.atan2(Math.sin(S.yaw), Math.cos(S.yaw));
+  markCam(c);
+  return Promise.all([tween(S, 'yaw', c.yaw, ms), tween(S, 'pitch', c.pitch, ms)]);
+}
+for (const k in camBtns) camBtns[k].addEventListener('click', () => { stopTour(false); camTo(CAM[k]); });
+
+/* ---- measuring: turn α or ψ through a full circle, recording a reading every 10° ---- */
+function sweep(kind) {
+  stopSweep();
+  const key = kind === 'a' ? 'alpha' : 'psi', pts = kind === 'a' ? S.ptsA : S.ptsP;
+  cancelTween(S, key);
+  pts.clear(); S.ver++;
+  const start = degN(S[key] / DEG);
+  return new Promise(res => {
+    S.sweep = { kind, key, start, done: 0, next: Math.ceil(start / STEP - 1e-9) * STEP, pts, res };
+    markSweep();
+    if (reduce) stepSweep(10);
+  });
+}
+function stepSweep(dt) {
+  const sw = S.sweep;
+  if (!sw) return;
+  sw.done = Math.min(360, sw.done + dt * SWEEP_DPS);
+  while (sw.next <= sw.start + sw.done + 1e-9 && sw.next < sw.start + 360 - 1e-9) {
+    const d = degN(sw.next), r = d * DEG;
+    sw.pts.set(Math.round(d) % 360, sw.kind === 'a' ? F(r) * pm(S.psi) : F(S.alpha) * pm(r));
+    S.ver++; sw.next += STEP;
+  }
+  S[sw.key] = degN(sw.start + sw.done) * DEG;
+  if (sw.done >= 360) { S.sweep = null; markSweep(); sw.res(); }
+}
+function stopSweep() {
+  const sw = S.sweep;
+  if (!sw) return;
+  S.sweep = null; markSweep(); sw.res();
+}
+function markSweep() {
+  const k = S.sweep && S.sweep.kind;
+  sweepA.textContent = k === 'a' ? 'Stop' : 'Measure the pattern';
+  sweepP.textContent = k === 'p' ? 'Stop' : 'Measure the polarisation';
+}
+
+/* ---- step-by-step explanation ---- */
+const TOUR_LABEL = 'Explain step by step';
+let tourId = 0, touring = false, tourSaved = null;
+function caption(html, n) {
+  if (!html) { cap.classList.remove('on'); return; }
+  cap.innerHTML = (n ? `<span class="step">Step ${n} of 8</span>` : '') + html;
+  cap.classList.add('on');
+}
+const readMs = html => Math.max(3800, html.replace(/<[^>]+>/g, '').length * 60);
+function setVis(k, on, ms = 600) { return tween(S.vis, k, on ? 1 : 0, ms); }
+function stopTour(restore = true) {
+  if (!touring) return;
+  touring = false; tourId++;
+  caption(''); tourBtn.textContent = TOUR_LABEL;
+  stopSweep();
+  for (const k of ['pat', 'ray', 'win', 'rod']) setVis(k, 1, restore ? 400 : 0);
+  for (const k in boxes) { boxes[k].checked = tourSaved[k]; setVis(k, tourSaved[k], restore ? 400 : 0); }
+}
+async function runTour() {
+  const id = ++tourId, alive = () => id === tourId;
+  touring = true; tourBtn.textContent = 'Stop';
+  tourSaved = Object.fromEntries(Object.keys(boxes).map(k => [k, boxes[k].checked]));
+  stopSweep(); S.playing = true; updatePlay();
+  if (S.pat === 'omni') setPattern('beam');
+  clearPts();
+  const shape = () => describe(S.g, S.p).kind === 'linear' ? 'line' : 'curve';
+  const say = async (html, n) => { caption(html, n); await wait(readMs(html)); return alive(); };
+
+  await Promise.all([
+    camTo(CAM.top, 1500), setVis('ray', 0, 500), setVis('wave', 0, 500), setVis('win', 0, 500),
+    setVis('rod', 0, 500), setVis('ring', 0, 500), setVis('pat', 1, 500), setVis('p3', 0, 500),
+    tween(S, 'alpha', 0, 1200), tween(S, 'psi', alignedPsi(), 800),
+  ]);
+  if (!alive()) return;
+  if (!await say(`<b class="cpat">Radiation pattern.</b> Seen from above. Each blue arrow points in one direction, and its length is the <b>amplitude</b> of the wave in that direction. The blue curve joins the tips: long arrows in the main beam, short ones in the side lobes, none in a null.`, 1)) return;
+
+  camTo(CAM.iso, 1700); setVis('p3', 1, 1400);
+  if (!await say(`<b class="cpat">In 3D</b>, the radiation pattern is a surface around the antenna. Its distance from the antenna is the amplitude in every direction, also upwards and downwards. The turntable lab only measures the cut through it in the horizontal plane: the blue curve.`, 2)) return;
+
+  setVis('p3', 0, 900); setVis('ray', 1, 700); setVis('wave', 1, 900);
+  tween(S, 'alpha', 25 * DEG, 1500);
+  if (!await say(`The receiver sits in <b>one</b> direction, so it only gets the amplitude of that direction: the thick arrow, <i class="m">F</i>(<i class="m">α</i>). The wave travels to it along the line of sight.`, 3)) return;
+
+  setVis('win', 1, 700);
+  await camTo(CAM.los, 1800);
+  if (!alive()) return;
+  if (!await say(`<b class="cpol">Polarisation.</b> At the receiver, <i class="m">E</i> moves in the plane perpendicular to the line of sight. The blue circle has radius <i class="m">F</i>(<i class="m">α</i>); the gold ${shape()} inside it is the path of the tip of <i class="m">E</i> during one period.`, 4)) return;
+
+  camTo(CAM.iso, 1700); setVis('ring', 1, 900);
+  if (!await say(`Every direction gets the same polarisation, but not the same amplitude. The pattern sets the <b class="cpat">size</b> (the blue circle); the polarisation sets the <b class="cpol">shape</b> inside it (gold).`, 5)) return;
+
+  setVis('ring', 0, 600); setVis('rod', 1, 600);
+  caption(`<b class="cpat">Pattern lab.</b> The antenna turns on the turntable, about an axis perpendicular to the line of sight. The receiver sees it from every direction in turn: the blue arrow and circle grow and shrink with the amplitude, while the gold ${shape()} keeps its shape.`, 6);
+  await wait(2600); if (!alive()) return;
+  await sweep('a'); if (!alive()) return;
+  await wait(1600); if (!alive()) return;
+
+  await camTo(CAM.los, 1500); if (!alive()) return;
+  caption(`<b class="cpol">Polarisation lab.</b> The receiving antenna turns about the line of sight. The wave stays the same; only how well the antenna lines up with <i class="m">E</i> changes, and with it the reading.`, 7);
+  await wait(2600); if (!alive()) return;
+  await sweep('p'); if (!alive()) return;
+  await wait(1600); if (!alive()) return;
+
+  camTo(CAM.iso, 1700);
+  for (const k in boxes) { boxes[k].checked = tourSaved[k]; setVis(k, tourSaved[k], 600); }
+  if (!await say(`Reading = <span class="cpat"><i class="m">F</i>(<i class="m">α</i>)</span> × <span class="cpol"><i class="m">p</i>(<i class="m">ψ</i>)</span>. The pattern lab varies <i class="m">α</i> with <i class="m">ψ</i> fixed; the polarisation lab varies <i class="m">ψ</i> with <i class="m">α</i> fixed. Compare the two plots on the right.`, 8)) return;
+  caption(''); touring = false; tourBtn.textContent = TOUR_LABEL;
+}
+tourBtn.addEventListener('click', () => touring ? stopTour(true) : runTour());
+
+/* ---- readout ---- */
+let lastKey = '';
+function updateReadout() {
+  const key = [S.alpha, S.psi, S.g, S.p, S.mix, S.pat].map(v => typeof v === 'number' ? v.toFixed(4) : v).join('|');
+  if (key === lastKey) return;
+  lastKey = key;
+  const Fv = F(S.alpha), Pv = pm(S.psi), Rv = Fv * Pv, D = describe(S.g, S.p);
+  if (document.activeElement !== alphaEl) alphaEl.value = Math.round(degN(S.alpha / DEG)) % 360;
+  if (document.activeElement !== psiEl) psiEl.value = Math.round(degN(S.psi / DEG)) % 360;
+  $('alphaOut').textContent = fmtDeg(S.alpha);
+  $('psiOut').textContent = fmtDeg(S.psi);
+  $('barF').style.width = (Fv * 100).toFixed(1) + '%';
+  $('barP').style.width = (Pv * 100).toFixed(1) + '%';
+  $('barR').style.width = (Rv * 100).toFixed(1) + '%';
+  $('valF').textContent = Fv.toFixed(2);
+  $('valP').textContent = Pv.toFixed(2);
+  $('valR').textContent = `${Rv.toFixed(2)}  (${fmtDb(Rv)})`;
+
+  let mf;
+  if (S.pat === 'omni' && S.mix >= 1) mf = 'the antenna is omnidirectional, so every direction gets the same field.';
+  else if (Fv < 0.06) mf = 'the receiver is in a null. Almost no wave arrives from this direction, however you turn the receiving antenna.';
+  else if (Fv > 0.985) mf = 'the receiver is in the main beam.';
+  else mf = `in this direction the field is ${Fv.toFixed(2)} of its maximum (${fmtDb(Fv)}).`;
+  $('msgF').innerHTML = `<b class="cpat">Pattern:</b> ${mf}`;
+
+  let mp;
+  if (D.kind === 'circular') mp = 'circular, so a linear receiving antenna gets the same reading at every angle ψ, 3 dB below its maximum.';
+  else if (Pv < 0.06) mp = 'the receiving antenna is perpendicular to <i class="m">E</i> (cross-polarised). It picks up almost nothing, although the wave is there.';
+  else if (Pv > 0.995 * D.a) mp = D.kind === 'linear' ? 'the receiving antenna is aligned with <i class="m">E</i>: the best match.' : 'the receiving antenna lies along the major axis of the ellipse: the best match.';
+  else mp = `the receiving antenna picks up ${Pv.toFixed(2)} of the field (${fmtDb(Pv)}). Try “align with E”.`;
+  $('msgP').innerHTML = `<b class="cpol">Polarisation:</b> ${mp}`;
+}
+
+/* ---- main loop ---- */
+let last = performance.now(), patKey = '';
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  stepTweens(now);
+  stepSweep(dt);
+  if (S.playing) S.wt = (S.wt + dt * TAU / PERIOD) % (TAU * 1000);
+  const ta = (S.sweep && S.sweep.kind === 'a') || now - lastA < 900 ? 1 : 0;
+  const tp = (S.sweep && S.sweep.kind === 'p') || now - lastP < 900 ? 1 : 0;
+  const ease = Math.min(1, dt * 6);
+  S.hl.a += (ta - S.hl.a) * ease; S.hl.p += (tp - S.hl.p) * ease;
+  updateReadout();
+  draw3D(); drawPol();
+  const k = [S.alpha, S.psi, S.g, S.p, S.mix].map(v => v.toFixed(4)).join('|') + S.pat + S.ver;
+  if (k !== patKey || VP.dirty) { patKey = k; VP.dirty = false; drawPat(); }
+  if (MA.dirty) { MA.dirty = false; drawMini(MA, 'pat'); }
+  if (MB.dirty) { MB.dirty = false; drawMini(MB, 'pol'); }
+  requestAnimationFrame(frame);
+}
+markButtons(); markSweep(); updatePlay();
+if (document.fonts) document.fonts.ready.then(() => { MA.dirty = MB.dirty = VP.dirty = true; });
+requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>

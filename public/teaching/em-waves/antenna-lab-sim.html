@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antenna Lab Simulator</title>
+<style>
+  html, body { margin: 0; background: #f4f5f7; }
+  .als {
+    --ink: #1f2937; --muted: #6b7280; --line: #e3e6ea; --accent: #0f766e; --accent-soft: #e3f1ef;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+  }
+  .als *, .als *::before, .als *::after { box-sizing: border-box; }
+  .als button, .als input { font: inherit; color: inherit; }
+  .als [hidden] { display: none !important; }
+  .als :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+  .als-header { max-width: 1320px; margin: 0 auto; padding: 22px 20px 4px; display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+  .als-header h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.01em; }
+  .als-header p { margin: 0; color: var(--muted); max-width: 760px; }
+
+  .als-layout { max-width: 1320px; margin: 0 auto; padding: 14px 20px 32px; display: grid; gap: 16px; align-items: start;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-areas: "bench det" "bench proc" "main main" "case case"; }
+  .als-bench { grid-area: bench; } .als-det { grid-area: det; } .als-proc { grid-area: proc; } .als-main { grid-area: main; } .als-case { grid-area: case; }
+  @media (max-width: 1040px) {
+    .als-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bench" "det" "main" "case" "proc"; }
+  }
+
+  .als-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; min-width: 0; }
+  .als-card > h2, .als-cardhead h2, .als-proc > summary { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; font-weight: 650; }
+  .als-cardhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .als-cardhead h2 { margin: 0; }
+  .als-hint { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+
+  .als-btn { appearance: none; border: 1px solid #cfd4da; background: #fff; border-radius: 8px; padding: 6px 11px;
+    font-size: 13px; line-height: 1.2; cursor: pointer; white-space: nowrap; text-decoration: none; color: var(--ink); display: inline-block; }
+  .als-btn:hover { background: #f3f4f6; }
+  .als-link { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-size: 12.5px; text-decoration: underline; }
+  .als-seg { display: inline-flex; border: 1px solid #cfd4da; border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+  .als-seg button { border: 0; background: #fff; padding: 6px 11px; font-size: 13px; cursor: pointer; }
+  .als-seg button + button { border-left: 1px solid #cfd4da; }
+  .als-seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .als-seg.sm button { padding: 4px 9px; font-size: 12.5px; }
+
+  /* ---------------------------------------------------------------- bench */
+  .als-3d { position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: #e7ebef; }
+  .als-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  .als-3d canvas.dragging { cursor: grabbing; }
+  .als-3dhint { position: absolute; left: 10px; bottom: 8px; font-size: 11.5px; color: #475569; background: rgba(255,255,255,0.75); padding: 2px 7px; border-radius: 6px; pointer-events: none; }
+  @media (max-width: 560px) {
+    .als-3d { aspect-ratio: 4 / 3.4; }
+    .als-3dhint .long { display: none; }
+    #als-views { flex-wrap: nowrap; }
+    #als-views button { padding: 4px 7px; font-size: 12px; }
+  }
+  .als-mastrow { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .als-dial { width: 190px; height: 190px; flex: none; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; border-radius: 50%; }
+  .als-dial.dragging { cursor: grabbing; }
+  .als-mastctl { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 260px; }
+  .als-mastbar { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .als-angle { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; min-width: 70px; text-align: center; }
+  .als-mastctl .lbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
+
+  /* ---------------------------------------------------------- 7-segment LCD */
+  .als-lcdwrap { background: #a9b1a6; padding: 6px; border-radius: 4px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.35); }
+  .als-lcd { display: block; width: 100%; height: auto; border-radius: 2px; }
+
+  /* ------------------------------------------------------------- knobs etc. */
+  .als-kctl { display: flex; flex-direction: column; align-items: center; gap: 0; font-size: 12.5px; color: #1f2937; }
+  .als-knob { width: 62px; height: 62px; cursor: ns-resize; touch-action: none; border-radius: 50%; }
+  .als-knob svg { width: 100%; height: 100%; display: block; }
+  .als-mm { display: flex; justify-content: space-between; width: 70px; font-size: 11px; margin-top: -6px; }
+  .als-pushgrp { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto auto; column-gap: 8px; align-items: center; font-size: 12.5px; }
+  .als-pushgrp .ind { display: flex; align-items: center; gap: 5px; grid-column: 1 / 3; }
+  .als-pushgrp .ind i { width: 9px; height: 7px; background: #3f3f46; border-radius: 1px; display: inline-block; }
+  .als-pushgrp .ind i.on { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+  .als-push { grid-column: 1 / 3; justify-self: start; margin: 5px 0 5px 12px; width: 30px; height: 30px; border-radius: 4px; border: 1px solid #9ca3af;
+    background: linear-gradient(#fafafa, #dcdcdc); box-shadow: 0 2px 0 #9ca3af, 0 3px 4px rgba(0,0,0,0.25); cursor: pointer; padding: 0; }
+  .als-push:active { transform: translateY(1px); box-shadow: 0 1px 0 #9ca3af; }
+  .als-io { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12.5px; }
+  .als-io svg { width: 52px; height: 52px; }
+
+  /* -------------------------------------------------------- main unit panel */
+  .als-mu { background: linear-gradient(#efefed, #e2e3e0); border: 7px solid #d6d8d4; border-radius: 14px; padding: 16px 18px;
+    box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(0,0,0,0.12); display: grid; gap: 12px 16px;
+    grid-template-columns: minmax(250px, 1.2fr) minmax(250px, 1fr) minmax(210px, 0.8fr); grid-template-areas: "left rf mod" "left cp mod"; color: #1f2937; }
+  .als-mu-left { grid-area: left; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto 1fr; column-gap: 18px; align-items: center; }
+  .als-mu-title { grid-column: 2; font-size: 21px; letter-spacing: 0.01em; margin-bottom: 6px; }
+  .als-mu-lcd { grid-column: 2; max-width: 250px; }
+  .als-mu-ua { grid-column: 2; font-size: 15px; padding: 4px 0 0 92px; }
+  .als-mu-power { grid-column: 1; grid-row: 3 / 5; align-self: end; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12.5px; }
+  .als-mu-model { grid-column: 1; grid-row: 1 / 3; font-size: 13px; color: #374151; line-height: 1.2; }
+  .als-mu-model b { display: block; font-size: 22px; }
+  .als-pwr { width: 34px; height: 30px; border-radius: 4px; border: 1px solid #c2410c; background: linear-gradient(#fdba74, #f59e0b); box-shadow: 0 2px 0 #b45309, 0 3px 4px rgba(0,0,0,0.25); cursor: pointer; padding: 0; }
+  .als-pwr[aria-pressed="true"] { background: linear-gradient(#fde68a, #fbbf24); box-shadow: 0 1px 0 #b45309, 0 0 10px rgba(251,191,36,0.8); transform: translateY(1px); }
+  .als-pwr-lbl { display: flex; align-items: center; gap: 5px; font-size: 11.5px; }
+  .als-pwr-lbl i { width: 8px; height: 6px; background: #3f3f46; display: inline-block; border-radius: 1px; }
+  .als-box { border: 1.5px solid #1f2937; border-radius: 4px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .als-box-title { text-align: center; font-size: 13.5px; line-height: 1.2; }
+  .als-mu-rf { grid-area: rf; } .als-mu-cp { grid-area: cp; }
+  .als-mu-mod { grid-area: mod; flex-direction: column; justify-content: space-between; }
+  .als-mu-mod .row { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; }
+  @media (max-width: 860px) {
+    .als-mu { grid-template-columns: minmax(0, 1fr); grid-template-areas: "left" "rf" "cp" "mod"; }
+    .als-mu-ua { padding-left: 40%; }
+  }
+
+  /* ------------------------------------------------------------ RF detector */
+  .als-rfd { margin: 18px auto 2px; max-width: 290px; background: linear-gradient(#26282c, #131417); border-radius: 16px; padding: 30px 22px 18px; position: relative;
+    box-shadow: inset 0 0 0 3px #0b0c0e, inset 0 0 0 6px #2c2f34, 0 6px 14px rgba(0,0,0,0.25); color: #e5e7eb; }
+  .als-rfd-bnc { position: absolute; top: -20px; left: 50%; width: 30px; height: 26px; margin-left: -15px; }
+  .als-rfd .als-lcdwrap { background: #e5e7eb; padding: 5px; }
+  .als-rfd-ua { text-align: center; font-size: 14px; margin: 6px 0 26px; }
+  .als-rfd-ctl { display: flex; justify-content: space-between; align-items: flex-end; padding: 0 4px; }
+  .als-rfd .als-kctl { color: #e5e7eb; }
+  .als-term { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12.5px; }
+  .als-term div { display: flex; gap: 14px; }
+  .als-term i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; box-shadow: inset 0 -2px 3px rgba(0,0,0,0.6); }
+  .als-term i.blk { background: #2b2d31; border: 2px solid #3f4147; }
+  .als-term i.red { background: #dc2626; border: 2px solid #991b1b; }
+  .als-rfd-name { text-align: center; margin-top: 22px; font-size: 14px; letter-spacing: 0.02em; }
+
+  /* --------------------------------------------------------- antenna case */
+  .als-casegrid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+  @media (max-width: 860px) { .als-casegrid { grid-template-columns: minmax(0, 1fr); } }
+  .als-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+  .als-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px 7px; border: 1px solid var(--line);
+    border-radius: 10px; background: #fafbfc; cursor: pointer; text-align: center; font-size: 12.5px; line-height: 1.25; }
+  .als-tile:hover { border-color: #cbd2d9; background: #f5f7f9; }
+  .als-tile svg { width: 54px; height: 54px; }
+  .als-tile[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+  .als-tile .on { font-size: 11px; color: var(--accent); font-weight: 600; min-height: 14px; }
+  .als-opt { display: flex; flex-direction: column; gap: 12px; }
+  .als-opt .row { display: flex; flex-direction: column; gap: 5px; }
+  .als-opt .lbl { color: var(--muted); font-size: 12.5px; }
+  .als-opt .als-seg { display: flex; width: 100%; flex-wrap: nowrap; }
+  .als-opt .als-seg button { flex: 1 1 0; }
+
+  /* ------------------------------------------------------------ procedure */
+  .als-proc > summary { cursor: pointer; list-style: none; margin: 0; }
+  .als-proc > summary::-webkit-details-marker { display: none; }
+  .als-proc > summary::before { content: "▸ "; }
+  .als-proc[open] > summary::before { content: "▾ "; }
+  .als-proc[open] > summary { margin-bottom: 8px; }
+  .als-proc ol { margin: 0; padding-left: 20px; font-size: 13.5px; }
+  .als-proc li { margin: 4px 0; }
+  .als-benchno { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
+  .als-benchno input { width: 70px; padding: 4px 6px; border: 1px solid #cfd4da; border-radius: 6px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="als" id="als">
+  <header class="als-header">
+    <div>
+      <h1>Antenna Lab Simulator</h1>
+      <p>Radiation patterns with the antenna trainer (750 MHz). Mount an antenna, rotate the transmitting mast and read the RF detector. Note every reading, then enter them in the plotter.</p>
+    </div>
+    <a class="als-btn" id="als-plotter" href="antenna-pattern-plotter.html" target="_blank" rel="noopener">Open the plotter ↗</a>
+  </header>
+
+  <main class="als-layout">
+    <!-- ============================================================ bench -->
+    <section class="als-card als-bench" aria-labelledby="als-h-bench">
+      <div class="als-cardhead">
+        <h2 id="als-h-bench">Bench</h2>
+        <div class="als-seg sm" id="als-views">
+          <button type="button" data-v="overview" aria-pressed="true">Overview</button>
+          <button type="button" data-v="tx" aria-pressed="false">Transmitter</button>
+          <button type="button" data-v="rx" aria-pressed="false">Receiver</button>
+          <button type="button" data-v="top" aria-pressed="false">Above</button>
+        </div>
+      </div>
+      <div class="als-3d" id="als-3dwrap">
+        <canvas id="als-3d" aria-label="3D view of the measurement setup"></canvas>
+        <div class="als-3dhint">Drag to look around<span class="long"> · scroll or pinch to zoom · double-click to reset</span></div>
+      </div>
+      <div class="als-mastrow">
+        <svg class="als-dial" id="als-dial" viewBox="0 0 220 220" tabindex="0" role="slider" aria-label="Transmitting mast angle" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"></svg>
+        <div class="als-mastctl">
+          <span class="lbl">Transmitting mast</span>
+          <div class="als-mastbar">
+            <button type="button" class="als-btn" data-rot="-10" aria-label="Rotate 10 degrees clockwise">−10°</button>
+            <button type="button" class="als-btn" data-rot="-1" aria-label="Rotate 1 degree clockwise">−1°</button>
+            <output class="als-angle" id="als-angle">0°</output>
+            <button type="button" class="als-btn" data-rot="1" aria-label="Rotate 1 degree counterclockwise">+1°</button>
+            <button type="button" class="als-btn" data-rot="10" aria-label="Rotate 10 degrees counterclockwise">+10°</button>
+          </div>
+          <p class="als-hint" style="margin:0">Turn the mast by dragging the angle scale, with the buttons, or with ↑/↓ on the scale (Shift: 10°). The angle increases counterclockwise; at 0° the antenna points at the receiving mast.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================== RF detector -->
+    <section class="als-card als-det" aria-labelledby="als-h-det">
+      <h2 id="als-h-det">RF detector</h2>
+      <div class="als-rfd">
+        <svg class="als-rfd-bnc" viewBox="0 0 30 26" aria-hidden="true"><rect x="9" y="0" width="12" height="16" rx="2" fill="#c9a24a"/><rect x="5" y="14" width="20" height="12" rx="2" fill="#a8842f"/></svg>
+        <div class="als-lcdwrap"><svg class="als-lcd" id="als-detlcd" viewBox="0 0 210 92" role="img" aria-label="RF detector display"></svg></div>
+        <div class="als-rfd-ua">µA</div>
+        <div class="als-rfd-ctl">
+          <div class="als-kctl"><span>Level</span><div class="als-knob" id="als-k-level" tabindex="0" role="slider" aria-label="RF detector level"></div><div class="als-mm"><span>min</span><span>max</span></div></div>
+          <div class="als-term"><span>Output</span><div><i class="blk"></i><i class="red"></i></div></div>
+        </div>
+        <div class="als-rfd-name">RF Detector</div>
+      </div>
+    </section>
+
+    <!-- ======================================================= procedure -->
+    <details class="als-card als-proc" id="als-proc" open>
+      <summary>Procedure</summary>
+      <ol>
+        <li>Press <b>Power</b> on the main unit. Turn the RF generator <b>Level</b> to max and set the modulation generator to <b>Internal</b>, level max.</li>
+        <li>Set the directional coupler to <b>Forward</b> and turn <b>FS Adjust</b> until the main-unit display reads 100 µA.</li>
+        <li>Mount the reference antenna, the Yagi-Uda 5-element folded dipole, with the mast at 0°. Mount it, and the detector antenna, according to the antenna's polarisation.</li>
+        <li>Turn <b>Level</b> on the RF detector until it reads 75 µA (¾ of the main-unit reading). If the display shows only a 1 on the left, it is over range: turn Level down.</li>
+        <li>Rotate the mast counterclockwise in steps of 10°, from 0° to 350°. Wait until the reading settles and note I<sub>RF</sub> in Table 3.</li>
+        <li>Repeat step 5 for the other antennas. Leave Level where it is, so that the antennas can be compared.</li>
+        <li>Enter the readings in the plotter with <b>Manual Entry</b> (angle step 10).</li>
+      </ol>
+      <p class="als-hint">If every reading stays very low, the antenna and the detector antenna are probably cross-polarised.</p>
+      <div class="als-benchno">
+        <label for="als-bench">Bench number</label>
+        <input id="als-bench" inputmode="numeric" autocomplete="off">
+        <button type="button" class="als-link" id="als-newbench">new bench</button>
+        <span class="als-hint" style="margin:0">Every bench has slightly different reflections from its surroundings. Note the number with your results.</span>
+      </div>
+    </details>
+
+    <!-- ======================================================== main unit -->
+    <section class="als-card als-main" aria-labelledby="als-h-main">
+      <h2 id="als-h-main">Main unit</h2>
+      <div class="als-mu">
+        <div class="als-mu-left">
+          <div class="als-mu-model"><b>750</b>MHz</div>
+          <div class="als-mu-title">Antenna Trainer</div>
+          <div class="als-mu-lcd"><div class="als-lcdwrap"><svg class="als-lcd" id="als-mainlcd" viewBox="0 0 210 92" role="img" aria-label="Main unit display"></svg></div></div>
+          <div class="als-mu-ua">µA</div>
+          <div class="als-mu-power"><span>Power</span><button type="button" class="als-pwr" id="als-power" aria-pressed="false" aria-label="Power on/off"></button><span class="als-pwr-lbl"><i></i>On/Off<i></i></span></div>
+        </div>
+        <div class="als-box als-mu-rf">
+          <div class="als-io"><span>Output</span><svg viewBox="0 0 52 52" aria-hidden="true" data-bnc></svg></div>
+          <div class="als-box-title">RF<br>Generator</div>
+          <div class="als-kctl"><span>Level</span><div class="als-knob" id="als-k-rf" tabindex="0" role="slider" aria-label="RF generator level"></div><div class="als-mm"><span>min</span><span>max</span></div></div>
+        </div>
+        <div class="als-box als-mu-cp">
+          <div class="als-pushgrp" id="als-coupler">
+            <span class="ind"><i data-v="fwd"></i>Forward</span>
+            <button type="button" class="als-push" id="als-coupler-btn" aria-label="Directional coupler: switch between forward and reverse"></button>
+            <span class="ind"><i data-v="rev"></i>Reverse</span>
+          </div>
+          <div class="als-box-title">Directional<br>Coupler</div>
+          <div class="als-kctl"><span>FS Adjust</span><div class="als-knob" id="als-k-fs" tabindex="0" role="slider" aria-label="FS adjust"></div><div class="als-mm"><span>min</span><span>max</span></div></div>
+        </div>
+        <div class="als-box als-mu-mod">
+          <div class="row">
+            <div class="als-pushgrp" id="als-mod">
+              <span class="ind"><i data-v="int"></i>Internal</span>
+              <button type="button" class="als-push" id="als-mod-btn" aria-label="Modulation: switch between internal and external"></button>
+              <span class="ind"><i data-v="ext"></i>External</span>
+            </div>
+            <div class="als-kctl"><span>Level</span><div class="als-knob" id="als-k-mod" tabindex="0" role="slider" aria-label="Modulation level"></div><div class="als-mm"><span>min</span><span>max</span></div></div>
+          </div>
+          <div class="als-box-title">Modulation<br>Generator</div>
+          <div class="row">
+            <div class="als-io"><span>External Input</span><svg viewBox="0 0 52 52" aria-hidden="true" data-bnc></svg></div>
+            <div class="als-io"><span>Output</span><svg viewBox="0 0 52 52" aria-hidden="true" data-bnc></svg></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== antenna case -->
+    <section class="als-card als-case" aria-labelledby="als-h-case">
+      <h2 id="als-h-case">Antenna case</h2>
+      <div class="als-casegrid">
+        <div class="als-tiles" id="als-tiles"></div>
+        <div class="als-opt">
+          <div class="row"><span class="lbl">Mounting on the transmitting mast</span><div class="als-seg" id="als-mount"></div><span class="als-hint" style="margin:0">Rotating the antenna 90° uses the L-connector.</span></div>
+          <div class="row"><span class="lbl">Detector antenna on the receiving mast</span>
+            <div class="als-seg" id="als-detpol"><button type="button" data-v="0" aria-pressed="true">Horizontal</button><button type="button" data-v="1" aria-pressed="false">Vertical</button></div>
+          </div>
+          <div><button type="button" class="als-link" id="als-unmount">Remove the antenna from the mast</button></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===================================================================== settings */
+  // Link to the plotter page (relative to this page). Change it if you rename the file.
+  var PLOTTER_URL = 'antenna-pattern-plotter.html';
+
+  /* ======================================================================= helpers */
+  var $ = function (id) { return document.getElementById(id); };
+  var DEG = Math.PI / 180, K = 2 * Math.PI;     // lengths in wavelengths (λ = 0.4 m at 750 MHz)
+  function norm(a) { a %= 360; return a < 0 ? a + 360 : a; }
+  function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+  function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
+  function recall(k) { try { var s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+  function mulberry32(a) {
+    return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  function gauss() { var u = 1 - Math.random(), v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(K * v); }
+
+  /* ======================================================== antenna radiation models */
+  // Each function gives the co-polar field amplitude (max 1) versus the angle α between the
+  // antenna's main direction and the observation direction, in a horizontal cut.
+  function dipE(a) {                               // λ/2 dipole, cut containing the dipole axis (E-plane)
+    var c = Math.cos(a); if (Math.abs(c) < 1e-9) return 0;
+    return Math.abs(Math.cos(Math.PI / 2 * Math.sin(a)) / c);
+  }
+  var YX = [-0.2, 0, 0.22, 0.47, 0.75], YA = [0.8, 1, 0.72, 0.62, 0.52], YD = 0.35;   // 5-element Yagi (reflector, driven, 3 directors)
+  function yagiAF0(a) {
+    var re = 0, im = 0, c = Math.cos(a);
+    for (var i = 0; i < 5; i++) { var ph = K * YX[i] * c - K * YX[i] * (1 + YD); re += YA[i] * Math.cos(ph); im += YA[i] * Math.sin(ph); }
+    return Math.hypot(re, im);
+  }
+  var YN = yagiAF0(0);
+  function yagiAF(a) { return yagiAF0(a) / YN; }
+  function helix0(a) {                             // axial-mode helix, 4 turns, spacing λ/4, circumference λ (Kraus)
+    var N = 4, S = 0.25, L = Math.sqrt(1 + S * S), p = L / (S + (2 * N + 1) / (2 * N));
+    var psi = K * (S * Math.cos(a) - L / p), den = Math.sin(psi / 2);
+    var af = Math.abs(den) < 1e-9 ? N : Math.sin(N * psi / 2) / den;
+    var E = Math.abs(Math.sin(Math.PI / (2 * N)) * Math.cos(a) * af);
+    return Math.cos(a) < 0 ? E * 0.3 : E;            // ground plane shields the back
+  }
+  var HN = helix0(0);
+  function helix(a) { return helix0(a) / HN; }
+  // broadside array: 4 λ/2 dipoles in one horizontal row, 0.55 λ apart (centre to centre), all fed in phase.
+  // s = component of the observation direction along the row.
+  var BD = 0.55, BY = [-1.5, -0.5, 0.5, 1.5].map(function (n) { return n * BD; });
+  function bsAF(s) {
+    var x = Math.PI * BD * s, sx = Math.sin(x);
+    return Math.abs(sx) < 1e-9 ? 1 : Math.abs(Math.sin(4 * x) / (4 * sx));
+  }
+  function plate(a) { var c = Math.cos(a); return Math.sqrt(0.35 + 0.65 * c * c) * (c < 0 ? 0.88 : 1); }
+
+  // G: gain in dBi (circular: dBic); gam: |reflection coefficient| at the feed; dpc: distance of the phase
+  // centre from the mast axis (λ); xp: cross-polar level; pol: polarisation when mounted normally.
+  // cut[0]: horizontal cut when mounted normally; cut[1]: when rotated 90° about its axis (L-connector).
+  var ANT = [
+    { id: 'yagi', name: 'Yagi-Uda 5-element folded dipole', G: 9.7, gam: 0.15, dpc: 0.20, xp: 0.05, pol: 'h',
+      cut: [function (a) { return dipE(a) * yagiAF(a); }, yagiAF], mount: ['Elements horizontal', 'Elements vertical'] },
+    { id: 'dipole', name: 'Simple dipole λ/2', G: 2.15, gam: 0.20, dpc: 0.05, xp: 0.035, pol: 'h',
+      cut: [dipE, function () { return 1; }], mount: ['Elements horizontal', 'Elements vertical'] },
+    { id: 'slot', name: 'Slot antenna', G: 4.0, gam: 0.30, dpc: 0.03, xp: 0.08, pol: 'v',
+      cut: [function (a) { return dipE(a) * plate(a); }, plate], mount: ['Slot horizontal', 'Slot vertical'] },
+    { id: 'broadside', name: 'Broadside array', G: 6.0, gam: 0.25, dpc: 0.075, xp: 0.05, pol: 'h',
+      cut: [function (a) { return dipE(a) * bsAF(Math.sin(a)); }, function () { return 1; }], mount: ['Elements horizontal', 'Elements vertical'] },
+    { id: 'helical', name: 'Helical antenna', G: 10.0, gam: 0.25, dpc: 0.45, xp: 0, pol: 'c',
+      cut: [helix, helix], mount: ['Normal', 'Rotated 90°'] }
+  ];
+  function antById(id) { for (var i = 0; i < ANT.length; i++) if (ANT[i].id === id) return ANT[i]; return null; }
+  function ampOf(A) { return Math.pow(10, A.G / 20) * Math.sqrt(1 - A.gam * A.gam); }
+  var I_SCALE = 120 / ampOf(ANT[0]);      // Yagi on boresight, RF max, Level centred → about 120 µA
+
+  // reflections from the surroundings: a few extra paths leaving the transmitter in other directions
+  function makePaths(seed) {
+    var r = mulberry32(seed * 7919 + 17), side = r() < 0.5 ? 1 : -1;
+    return [
+      { psi: 0, a: 1, beta: 0, dep: 0 },                                                       // direct path
+      { psi: side * (65 + 50 * r()), a: 0.06 + 0.05 * r(), beta: K * r(), dep: 0.05 + 0.15 * r() },    // side wall / cabinet
+      { psi: 180 + 50 * r() - 25, a: 0.05 + 0.04 * r(), beta: K * r(), dep: 0.05 + 0.15 * r() },      // wall behind the mast
+      { psi: 360 * r(), a: 0.03 + 0.03 * r(), beta: K * r(), dep: 0.05 + 0.25 * r() }                 // other clutter
+    ];
+  }
+
+  // detector current (µA) without noise, for the present state
+  function detectorCurrent() {
+    if (!S.power) return 0;
+    var rf = S.rf, gain = Math.pow(10, (S.level - 0.5) * 2);
+    var A = antById(S.ant);
+    if (!A) return I_SCALE * rf * gain * 0.004;            // nothing mounted: cable leakage only
+    var rot = S.mount === 1, cut = A.cut[rot ? 1 : 0], amp = ampOf(A);
+    var Eh = [0, 0], Ev = [0, 0];                          // complex field at the detector, H and V components
+    paths.forEach(function (p) {
+      var al = (p.psi - S.angle) * DEG, F = cut(al), ca = Math.cos(al);
+      var h, v;                                            // complex [re, im]
+      if (A.pol === 'c') {
+        var r = 0.84 - 0.125 * (1 - ca), n = Math.sqrt(1 + r * r);  // axial ratio worsens away from the axis
+        var a1 = F / n, a2 = F * r / n;
+        h = rot ? [0, a2] : [a1, 0]; v = rot ? [a1, 0] : [0, a2];
+      } else {
+        var horiz = (A.pol === 'h') !== rot, g = A.xp * (0.5 + 0.5 * Math.abs(ca));
+        var co = [F, 0], xp = [g * Math.cos(0.7), g * Math.sin(0.7)];
+        h = horiz ? co : xp; v = horiz ? xp : co;
+      }
+      if (p.dep) { var h2 = [h[0] + p.dep * v[0], h[1] + p.dep * v[1]]; v = [v[0] + p.dep * h[0], v[1] + p.dep * h[1]]; h = h2; }
+      var ph = p.beta + K * A.dpc * ca, c = Math.cos(ph), s = Math.sin(ph), m = amp * p.a;
+      Eh[0] += m * (h[0] * c - h[1] * s); Eh[1] += m * (h[0] * s + h[1] * c);
+      Ev[0] += m * (v[0] * c - v[1] * s); Ev[1] += m * (v[0] * s + v[1] * c);
+    });
+    var on = S.detpol === 0 ? Eh : Ev, off = S.detpol === 0 ? Ev : Eh;     // detector antenna picks one component
+    var re = on[0] + 0.04 * off[0], im = on[1] + 0.04 * off[1];
+    return I_SCALE * rf * gain * Math.hypot(re, im);
+  }
+  function mainCurrent() {
+    if (!S.power) return 0;
+    var fwd = 118 * S.rf * S.rf * Math.pow(10, (S.fs - 0.5) * 0.8);
+    if (S.coupler === 'fwd') return fwd;
+    var A = antById(S.ant), g = A ? A.gam : 1;
+    return fwd * g * g;
+  }
+
+  /* ========================================================================= state */
+  var DEFAULTS = { power: false, rf: 0.3, fs: 0.5, coupler: 'fwd', mod: 'int', modLevel: 0.5, level: 0.5, ant: null, mount: 0, detpol: 0, angle: 0, bench: 0 };
+  var S = Object.assign({}, DEFAULTS, recall('als-state-v1') || {});
+  if (S.coupler !== 'rev') S.coupler = 'fwd';
+  if (!S.bench) S.bench = 1000 + Math.floor(Math.random() * 9000);
+  var paths = makePaths(S.bench);
+  function save() { store('als-state-v1', S); }
+
+  /* ================================================================ 7-segment LCDs */
+  var SEGS = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', ' ': '' };
+  function segPoly(kind, cx, cy, L, t) {
+    var h = L / 2, q = t / 2, p = kind === 'h'
+      ? [[cx - h, cy], [cx - h + q, cy - q], [cx + h - q, cy - q], [cx + h, cy], [cx + h - q, cy + q], [cx - h + q, cy + q]]
+      : [[cx, cy - h], [cx + q, cy - h + q], [cx + q, cy + h - q], [cx, cy + h], [cx - q, cy + h - q], [cx - q, cy - h + q]];
+    return p.map(function (v) { return v[0].toFixed(1) + ',' + v[1].toFixed(1); }).join(' ');
+  }
+  function digitSegs(x0, y0, w, h, t) {
+    return {
+      a: segPoly('h', x0 + w / 2, y0 + t / 2, w - t * 0.2, t), b: segPoly('v', x0 + w - t / 2, y0 + h / 4 + t / 4, h / 2 - t * 0.6, t),
+      c: segPoly('v', x0 + w - t / 2, y0 + 3 * h / 4 - t / 4, h / 2 - t * 0.6, t), d: segPoly('h', x0 + w / 2, y0 + h - t / 2, w - t * 0.2, t),
+      e: segPoly('v', x0 + t / 2, y0 + 3 * h / 4 - t / 4, h / 2 - t * 0.6, t), f: segPoly('v', x0 + t / 2, y0 + h / 4 + t / 4, h / 2 - t * 0.6, t),
+      g: segPoly('h', x0 + w / 2, y0 + h / 2, w - t * 0.2, t)
+    };
+  }
+  // 3½-digit display, 0.0 … 199.9; above that only the leading "1" is shown (over range)
+  function makeLCD(svg, bg) {
+    var w = 34, h = 64, t = 6.5, y0 = 14, xs = [30, 72, 116, 160], s = '<rect width="210" height="92" fill="' + bg + '"/><g transform="translate(10 0) skewX(-6)">', cells = [];
+    xs.forEach(function (x, i) {
+      var segs = digitSegs(i === 0 ? x - 14 : x, y0, w, h, t), cell = {};
+      Object.keys(segs).forEach(function (k) {
+        if (i === 0 && k !== 'b' && k !== 'c') return;                       // half digit
+        s += '<polygon data-c="' + i + '" data-s="' + k + '" points="' + segs[k] + '"/>';
+      });
+      cells.push(cell);
+    });
+    s += '<rect data-dp x="' + (xs[2] + w + 2.5) + '" y="' + (y0 + h - t) + '" width="6" height="6"/></g>';
+    svg.innerHTML = s;
+    var polys = svg.querySelectorAll('polygon'), dp = svg.querySelector('[data-dp]');
+    var OFF = 'rgba(0,0,0,0.06)', ON = '#16181a';
+    var last = null;
+    return function show(v, on) {
+      var chars = [' ', ' ', ' ', ' '], dot = false;
+      if (on) {
+        var n = Math.round(Math.max(0, v) * 10);
+        if (n > 1999) chars = ['1', ' ', ' ', ' '];
+        else { chars = [n >= 1000 ? '1' : ' ', String(Math.floor(n / 100) % 10), String(Math.floor(n / 10) % 10), String(n % 10)]; if (chars[0] === ' ' && chars[1] === '0') chars[1] = ' '; }
+        dot = true;
+      }
+      var key = chars.join('') + dot; if (key === last) return chars; last = key;
+      Array.prototype.forEach.call(polys, function (p) {
+        var c = +p.getAttribute('data-c'), sg = p.getAttribute('data-s');
+        p.setAttribute('fill', SEGS[chars[c]].indexOf(sg) >= 0 ? ON : OFF);
+      });
+      dp.setAttribute('fill', dot ? ON : OFF);
+      return chars;
+    };
+  }
+  function lcdText(chars) {                       // string as shown, for the 3D view
+    var s = chars.join('');
+    if (s.trim() === '1' && chars[0] === '1') return '1   ';
+    return (s.slice(0, 3) + '.' + s.slice(3)).replace(/^ +/, '');
+  }
+
+  /* ========================================================== knobs, switches, BNCs */
+  function knob(host, key, label) {
+    var id = 'k' + key;
+    host.innerHTML = '<svg viewBox="0 0 80 80"><defs>' +
+      '<radialGradient id="' + id + 'g" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#e3b341"/><stop offset="1" stop-color="#8a6a1c"/></radialGradient>' +
+      '<radialGradient id="' + id + 'w" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.7" stop-color="#ecebe6"/><stop offset="1" stop-color="#c9c7bf"/></radialGradient></defs>' +
+      '<circle cx="40" cy="42" r="30" fill="url(#' + id + 'g)"/><circle cx="40" cy="40" r="25" fill="url(#' + id + 'w)" stroke="#bdbab1" stroke-width="1.2" stroke-dasharray="2 1.6"/>' +
+      '<circle cx="40" cy="40" r="19" fill="none" stroke="rgba(0,0,0,0.06)" stroke-width="1"/><circle class="ind" r="3.6" fill="#1d4a5a"/></svg>';
+    var ind = host.querySelector('.ind');
+    function show() {
+      var a = (225 - S[key] * 270) * DEG;
+      ind.setAttribute('cx', (40 + 16 * Math.cos(a)).toFixed(2)); ind.setAttribute('cy', (40 - 16 * Math.sin(a)).toFixed(2));
+      host.setAttribute('aria-valuenow', (S[key] * 10).toFixed(1));
+    }
+    function set(v) { S[key] = clamp(v, 0, 1); show(); save(); }
+    host.setAttribute('aria-valuemin', '0'); host.setAttribute('aria-valuemax', '10');
+    var drag = null;
+    host.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, v: S[key] }; host.setPointerCapture(e.pointerId); e.preventDefault(); host.focus(); });
+    host.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var f = e.shiftKey ? 0.0006 : 0.003;
+      set(drag.v + ((e.clientX - drag.x) - (e.clientY - drag.y)) * f);
+    });
+    host.addEventListener('pointerup', function () { drag = null; });
+    host.addEventListener('pointercancel', function () { drag = null; });
+    host.addEventListener('wheel', function (e) { e.preventDefault(); set(S[key] + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 0.002 : 0.01)); }, { passive: false });
+    host.addEventListener('keydown', function (e) {
+      var st = e.shiftKey ? 0.002 : 0.01, m = { ArrowUp: st, ArrowRight: st, ArrowDown: -st, ArrowLeft: -st, PageUp: 0.1, PageDown: -0.1 };
+      if (e.key in m) { set(S[key] + m[e.key]); e.preventDefault(); }
+      else if (e.key === 'Home') { set(0); e.preventDefault(); } else if (e.key === 'End') { set(1); e.preventDefault(); }
+    });
+    host.title = label + ': drag up/down, scroll or use the arrow keys (Shift = fine)';
+    show();
+  }
+  var BNC = '<polygon points="26,4 44,14 44,38 26,48 8,38 8,14" fill="#c9a24a" stroke="#8a6a1c" stroke-width="1.2"/>' +
+    '<circle cx="26" cy="26" r="15" fill="#e2bf6a" stroke="#9c7a28" stroke-width="1.5"/><circle cx="26" cy="26" r="9.5" fill="#f5f1e6"/><circle cx="26" cy="26" r="3" fill="#b8860b"/>';
+  Array.prototype.forEach.call(document.querySelectorAll('svg[data-bnc]'), function (s) { s.innerHTML = BNC; });
+
+  /* =========================================================================== UI */
+  function segSet(id, v) { Array.prototype.forEach.call($(id).querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === String(v))); }); }
+  function lights(id, v) { Array.prototype.forEach.call($(id).querySelectorAll('.ind i'), function (i) { i.classList.toggle('on', i.dataset.v === v); }); }
+
+  var ROD = '#334155', METAL = '#64748b';
+  function antennaIcon(A) {                         // front view for the antenna-case tiles
+    var s = '<rect x="47" y="58" width="6" height="42" fill="#cbd5e1"/>';
+    function line(x1, y1, x2, y2, w, c) { s += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + (c || ROD) + '" stroke-width="' + (w || 3) + '" stroke-linecap="round"/>'; }
+    if (A.id === 'dipole') { line(12, 52, 46, 52); line(54, 52, 88, 52); s += '<rect x="45" y="47" width="10" height="10" fill="#f8fafc" stroke="#94a3b8"/>'; }
+    else if (A.id === 'yagi') { s = ''; line(8, 50, 92, 50, 4, '#7f9c8d'); [[14, 30], [30, 27], [50, 25], [68, 24], [86, 23]].forEach(function (e) { line(e[0], 50 - e[1], e[0], 50 + e[1], 3); }); s += '<rect x="34" y="44" width="10" height="12" fill="#f8fafc" stroke="#94a3b8"/>'; }
+    else if (A.id === 'slot') { s += '<rect x="16" y="14" width="68" height="44" rx="3" fill="#cbd5e1" stroke="' + METAL + '" stroke-width="1.5"/><rect x="24" y="33" width="52" height="6" fill="#1f2937"/>'; }
+    else if (A.id === 'broadside') { line(4, 40, 96, 40, 4, '#7f9c8d'); [[5, 22], [27, 45], [55, 73], [78, 95]].forEach(function (e) { line(e[0], 50, e[1], 50); }); [13.5, 36, 64, 86.5].forEach(function (x) { s += '<rect x="' + (x - 2.5) + '" y="47" width="5" height="6" fill="#f8fafc" stroke="#94a3b8" stroke-width=".8"/>'; }); s += '<rect x="44" y="35" width="12" height="10" fill="#f8fafc" stroke="#94a3b8"/>'; }
+    else if (A.id === 'helical') { s += '<rect x="18" y="10" width="64" height="48" rx="3" fill="#cbd5e1" stroke="' + METAL + '" stroke-width="1.5"/><circle cx="50" cy="34" r="16" fill="none" stroke="#b45309" stroke-width="3"/>'; }
+    return s;
+  }
+  function renderCase() {
+    var tiles = $('als-tiles'); tiles.innerHTML = '';
+    ANT.forEach(function (A) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'als-tile'; b.dataset.id = A.id;
+      b.setAttribute('aria-pressed', String(S.ant === A.id));
+      b.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true">' + antennaIcon(A) + '</svg><span>' + A.name + '</span><span class="on">' + (S.ant === A.id ? 'on the mast' : '') + '</span>';
+      tiles.appendChild(b);
+    });
+    var A = antById(S.ant), labels = A ? A.mount : ['Elements horizontal', 'Elements vertical'];
+    $('als-mount').innerHTML = labels.map(function (l, i) { return '<button type="button" data-v="' + i + '" aria-pressed="' + (S.mount === i) + '">' + l + '</button>'; }).join('');
+    $('als-unmount').hidden = !A;
+    segSet('als-detpol', S.detpol);
+  }
+  function changed() { save(); renderCase(); drawDial(); if (view === 'tx') setView('tx'); request3d(); }
+  $('als-tiles').addEventListener('click', function (e) { var b = e.target.closest('.als-tile'); if (!b) return; S.ant = b.dataset.id; changed(); });
+  $('als-mount').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.mount = Number(b.dataset.v); changed(); });
+  $('als-detpol').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.detpol = Number(b.dataset.v); changed(); });
+  $('als-unmount').addEventListener('click', function () { S.ant = null; changed(); });
+
+  // main unit
+  $('als-power').addEventListener('click', function () { S.power = !S.power; save(); syncUnit(); request3d(); });
+  $('als-coupler-btn').addEventListener('click', function () { S.coupler = S.coupler === 'fwd' ? 'rev' : 'fwd'; save(); syncUnit(); });
+  $('als-mod-btn').addEventListener('click', function () { S.mod = S.mod === 'int' ? 'ext' : 'int'; save(); syncUnit(); });
+  function syncUnit() {
+    $('als-power').setAttribute('aria-pressed', String(S.power));
+    lights('als-coupler', S.power ? S.coupler : ''); lights('als-mod', S.power ? S.mod : '');
+  }
+
+  // bench number
+  function setBench(n) {
+    n = Math.round(Number(n));
+    if (!isFinite(n) || n < 1 || n > 99999) { $('als-bench').value = S.bench; return; }
+    S.bench = n; paths = makePaths(n); $('als-bench').value = n; save();
+  }
+  $('als-bench').addEventListener('change', function () { setBench($('als-bench').value); });
+  $('als-newbench').addEventListener('click', function () { setBench(1000 + Math.floor(Math.random() * 9000)); });
+  $('als-plotter').setAttribute('href', PLOTTER_URL);
+
+  /* ========================================================= angle scale (dial) */
+  var dial = $('als-dial'), dialRot;
+  (function buildDial() {
+    var s = '<defs><radialGradient id="als-cone" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#3a3d42"/><stop offset="1" stop-color="#0f1012"/></radialGradient></defs>' +
+      '<rect x="4" y="4" width="212" height="212" rx="16" fill="#1b1d21"/>' +
+      '<circle cx="110" cy="110" r="102" fill="#f4f3ef" stroke="#d6d4cc" stroke-width="1.5"/>';
+    for (var a = 0; a < 360; a += 2) {
+      var big = a % 30 === 0, mid = a % 10 === 0, five = a % 5 === 0;
+      if (!mid && !five && a % 2) continue;
+      var r1 = 101, r2 = big ? 86 : mid ? 90 : five ? 94 : 97;
+      s += '<line x1="' + (110 + r1 * Math.cos(a * DEG)).toFixed(2) + '" y1="' + (110 - r1 * Math.sin(a * DEG)).toFixed(2) + '" x2="' + (110 + r2 * Math.cos(a * DEG)).toFixed(2) + '" y2="' + (110 - r2 * Math.sin(a * DEG)).toFixed(2) + '" stroke="#374151" stroke-width="' + (big ? 1.4 : 0.8) + '"/>';
+      if (big) s += '<text x="' + (110 + 76 * Math.cos(a * DEG)).toFixed(1) + '" y="' + (110 - 76 * Math.sin(a * DEG) + 4).toFixed(1) + '" font-size="10.5" text-anchor="middle" fill="#1f2937" font-family="system-ui, sans-serif">' + a + '</text>';
+    }
+    s += '<g id="als-dialrot"><circle cx="110" cy="110" r="58" fill="url(#als-cone)"/>' +
+      '<line x1="150" y1="110" x2="212" y2="110" stroke="#dc2626" stroke-width="2.5"/><path d="M212 110 l-9 -5 v10 z" fill="#dc2626"/>' +
+      '<circle cx="110" cy="110" r="20" fill="#26292e" stroke="#3b3f45"/><circle cx="110" cy="110" r="6" fill="#c0c6cd"/>' +
+      '<rect x="104" y="44" width="12" height="9" rx="2" fill="#2b2e33"/></g>';
+    dial.innerHTML = s;
+    dialRot = $('als-dialrot');
+  })();
+  function drawDial() {
+    dialRot.setAttribute('transform', 'rotate(' + (-S.angle) + ' 110 110)');
+    dial.setAttribute('aria-valuenow', String(Math.round(S.angle)));
+    dial.setAttribute('aria-valuetext', Math.round(S.angle) + ' degrees');
+    $('als-angle').textContent = Math.round(S.angle) + '°';
+  }
+  function rotateTo(a) { S.angle = norm(Math.round(a)); save(); drawDial(); request3d(); }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-rot]'), function (b) {
+    b.addEventListener('click', function () { rotateTo(S.angle + Number(b.dataset.rot)); });
+  });
+  var ddrag = null;
+  function dialAngle(e) { var r = dial.getBoundingClientRect(); return Math.atan2((r.top + r.height / 2) - e.clientY, e.clientX - (r.left + r.width / 2)) / DEG; }
+  dial.addEventListener('pointerdown', function (e) { ddrag = { start: dialAngle(e), angle: S.angle }; dial.setPointerCapture(e.pointerId); dial.classList.add('dragging'); e.preventDefault(); dial.focus(); });
+  dial.addEventListener('pointermove', function (e) {
+    if (!ddrag) return;
+    var a = dialAngle(e), d = a - ddrag.start; if (d > 180) d -= 360; if (d < -180) d += 360;
+    ddrag.start = a; ddrag.angle += d; rotateTo(ddrag.angle);
+  });
+  function endD() { ddrag = null; dial.classList.remove('dragging'); }
+  dial.addEventListener('pointerup', endD); dial.addEventListener('pointercancel', endD);
+  dial.addEventListener('keydown', function (e) {
+    var st = e.shiftKey ? 10 : 1;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { rotateTo(S.angle + st); e.preventDefault(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { rotateTo(S.angle - st); e.preventDefault(); }
+  });
+
+  /* ================================================================== 3D bench view */
+  // A small painter's-algorithm renderer on a 2D canvas: rods are drawn as thick lines,
+  // surfaces as flat-shaded polygons, sorted back to front. World units: metres, z up.
+  // The transmitting mast stands at the origin; the receiving mast 1 m away along +x.
+  var V = {
+    add: function (a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; },
+    sub: function (a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; },
+    mul: function (a, s) { return [a[0] * s, a[1] * s, a[2] * s]; },
+    dot: function (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; },
+    cross: function (a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; },
+    nrm: function (a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+  };
+  function rotZ(p, a) { var c = Math.cos(a), s = Math.sin(a); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]]; }
+  function rotX(p, a) { var c = Math.cos(a), s = Math.sin(a); return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c]; }
+  function hex(c) { var n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function shade(rgb, f, a) { return 'rgba(' + Math.min(255, rgb[0] * f | 0) + ',' + Math.min(255, rgb[1] * f | 0) + ',' + Math.min(255, rgb[2] * f | 0) + ',' + (a == null ? 1 : a) + ')'; }
+  var LIGHT = V.nrm([-0.35, -0.55, 0.76]);
+
+  function Scene() { this.items = []; this.xf = [function (p) { return p; }]; }
+  Scene.prototype.T = function (p) { return this.xf[this.xf.length - 1](p); };
+  Scene.prototype.push = function (f) { var outer = this.xf[this.xf.length - 1]; this.xf.push(function (p) { return outer(f(p)); }); };
+  Scene.prototype.pop = function () { this.xf.pop(); };
+  Scene.prototype.seg = function (a, b, r, color, o) {
+    o = o || {}; var A = this.T(a), B = this.T(b), L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
+    var n = Math.max(1, Math.ceil(L / 0.06)), rgb = hex(color);
+    for (var i = 0; i < n; i++) {
+      var p = V.add(A, V.mul(V.sub(B, A), i / n)), q = V.add(A, V.mul(V.sub(B, A), (i + 1) / n));
+      this.items.push({ t: 's', a: p, b: q, r: r, c: rgb, bias: o.bias || 0, cap: n === 1 || o.cap });
+    }
+  };
+  Scene.prototype.line = function (pts, r, color, o) { for (var i = 1; i < pts.length; i++) this.seg(pts[i - 1], pts[i], r, color, o); };
+  Scene.prototype.poly = function (pts, color, o) {
+    o = o || {}; var self = this;
+    this.items.push({ t: 'p', pts: pts.map(function (p) { return self.T(p); }), c: hex(color), ds: !!o.ds, bias: o.bias || 0, alpha: o.alpha, layer: o.layer || 0, flat: o.flat });
+  };
+  Scene.prototype.text = function (p, str, size, color, o) { o = o || {}; this.items.push({ t: 't', p: this.T(p), s: str, size: size, color: color, bias: o.bias || 0, bold: o.bold }); };
+  Scene.prototype.box = function (c, s, color, o) {          // axis-aligned in the current frame
+    var x0 = c[0] - s[0] / 2, x1 = c[0] + s[0] / 2, y0 = c[1] - s[1] / 2, y1 = c[1] + s[1] / 2, z0 = c[2] - s[2] / 2, z1 = c[2] + s[2] / 2;
+    var P = function (x, y, z) { return [x, y, z]; };
+    this.poly([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], color, o);      // top
+    this.poly([P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), P(x1, y0, z0)], color, o);      // bottom
+    this.poly([P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)], color, o);      // front (−y)
+    this.poly([P(x1, y1, z0), P(x0, y1, z0), P(x0, y1, z1), P(x1, y1, z1)], color, o);      // back (+y)
+    this.poly([P(x0, y1, z0), P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1)], color, o);      // left (−x)
+    this.poly([P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)], color, o);      // right (+x)
+  };
+  Scene.prototype.frustum = function (c, r0, r1, h, n, color) {
+    for (var i = 0; i < n; i++) {
+      var a0 = i / n * K, a1 = (i + 1) / n * K;
+      this.poly([[c[0] + r0 * Math.cos(a0), c[1] + r0 * Math.sin(a0), c[2]], [c[0] + r0 * Math.cos(a1), c[1] + r0 * Math.sin(a1), c[2]],
+                 [c[0] + r1 * Math.cos(a1), c[1] + r1 * Math.sin(a1), c[2] + h], [c[0] + r1 * Math.cos(a0), c[1] + r1 * Math.sin(a0), c[2] + h]], color);
+    }
+    this.disk([c[0], c[1], c[2] + h], r1, n, color);
+  };
+  Scene.prototype.disk = function (c, r, n, color, o) {
+    var pts = []; for (var i = 0; i < n; i++) { var a = i / n * K; pts.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a), c[2]]); }
+    this.poly(pts, color, o);
+  };
+  Scene.prototype.ellipse = function (c, rx, ry, color, o) {
+    var pts = []; for (var i = 0; i < 28; i++) { var a = i / 28 * K; pts.push([c[0] + rx * Math.cos(a), c[1] + ry * Math.sin(a), c[2]]); }
+    this.poly(pts, color, o);
+  };
+
+  // -------------------------------------------------------------- scene pieces
+  var C = { black: '#1d1f23', steel: '#c3c9d0', brass: '#c9a24a', white: '#f4f4f1', rod: '#a9b2bc', copper: '#b8733a', plate: '#c7ced6', boom: '#7f9c8d', table: '#ece6db', cable: '#141517' };
+  function stand(sc, x, y, withScale) {
+    sc.ellipse([x + 0.03, y + 0.04, 0.0008], 0.24, 0.2, '#000000', { alpha: 0.12, layer: -1, ds: true, flat: true });
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (s) { sc.seg([x + s[0] * 0.125, y + s[1] * 0.125, 0], [x + s[0] * 0.125, y + s[1] * 0.125, 0.085], 0.016, C.black); });
+    sc.box([x, y, 0.0975], [0.31, 0.31, 0.025], '#202226');
+    if (withScale) {
+      sc.disk([x, y, 0.1104], 0.135, 48, C.white, { bias: 0.01, flat: true });
+      for (var a = 0; a < 360; a += 5) {
+        var big = a % 30 === 0, mid = a % 10 === 0, r2 = big ? 0.108 : mid ? 0.115 : 0.122;
+        sc.seg([x + 0.133 * Math.cos(a * DEG), y + 0.133 * Math.sin(a * DEG), 0.1108], [x + r2 * Math.cos(a * DEG), y + r2 * Math.sin(a * DEG), 0.1108], big ? 0.0012 : 0.0007, '#3f4650', { bias: 0.02 });
+        if (big) sc.text([x + 0.093 * Math.cos(a * DEG), y + 0.093 * Math.sin(a * DEG), 0.111], String(a), 0.0115, '#1f2937', { bias: 0.03 });
+      }
+    }
+  }
+  function mastColumn(sc, x, y, rotation, withMarker) {
+    sc.push(function (p) { var q = rotZ(p, rotation); return [q[0] + x, q[1] + y, q[2]]; });
+    sc.frustum([0, 0, 0.111], 0.066, 0.024, 0.13, 22, C.black);
+    if (withMarker) sc.seg([0.064, 0, 0.1125], [0.098, 0, 0.1125], 0.0028, '#dc2626', { bias: 0.04 });
+    sc.seg([0, 0.035, 0.205], [0, 0.058, 0.205], 0.006, '#2b2e33');             // clamping screw
+    sc.seg([0, 0, 0.24], [0, 0, 0.78], 0.0055, C.steel);
+    sc.seg([0, 0, 0.775], [0, 0, 0.8], 0.0075, C.brass);
+    sc.pop();
+  }
+
+  // antenna geometry in its own frame: main direction +x, horizontal elements along y, centre at origin
+  function antennaGeom(sc, id) {
+    if (id === 'yagi') {
+      sc.box([0.11, 0, 0], [0.46, 0.014, 0.004], C.boom);
+      var xs = YX.map(function (x) { return x * 0.4; }), half = [0.102, 0.094, 0.086, 0.084, 0.08];
+      xs.forEach(function (x, i) {
+        if (i === 1) {                                                                // folded dipole (driven element)
+          sc.seg([x, -half[i], 0.003], [x, half[i], 0.003], 0.0034, C.rod); sc.seg([x, -half[i], 0.03], [x, half[i], 0.03], 0.0034, C.rod);
+          [-1, 1].forEach(function (s) {
+            var pts = []; for (var k = 0; k <= 8; k++) { var a = -Math.PI / 2 + k / 8 * Math.PI; pts.push([x, s * (half[i] + 0.0135 * Math.cos(a)), 0.0165 + 0.0135 * Math.sin(a)]); }
+            sc.line(pts, 0.0034, C.rod);
+          });
+          sc.box([x + 0.03, 0, 0.022], [0.034, 0.034, 0.036], C.white);
+        } else {
+          sc.seg([x, -half[i], 0.003], [x, half[i], 0.003], 0.0032, C.rod);
+          sc.seg([x, -half[i] - 0.006, 0.003], [x, -half[i], 0.003], 0.0042, C.white); sc.seg([x, half[i], 0.003], [x, half[i] + 0.006, 0.003], 0.0042, C.white);
+        }
+      });
+    } else if (id === 'dipole') {
+      sc.seg([0, -0.098, 0], [0, -0.008, 0], 0.0036, C.rod); sc.seg([0, 0.008, 0], [0, 0.098, 0], 0.0036, C.rod);
+      sc.box([0, 0, 0], [0.026, 0.026, 0.03], C.white);
+    } else if (id === 'slot') {
+      var sz = 0.15;
+      sc.poly([[0, -sz, -sz], [0, sz, -sz], [0, sz, sz], [0, -sz, sz]], C.plate, { ds: true });
+      sc.poly([[0.0015, -0.1, -0.009], [0.0015, 0.1, -0.009], [0.0015, 0.1, 0.009], [0.0015, -0.1, 0.009]], '#1b1e22', { ds: true, bias: 0.02 });
+      sc.poly([[-0.0015, -0.1, -0.009], [-0.0015, 0.1, -0.009], [-0.0015, 0.1, 0.009], [-0.0015, -0.1, 0.009]], '#1b1e22', { ds: true, bias: 0.02 });
+      sc.seg([-0.004, 0, 0], [-0.035, 0, 0], 0.005, C.cable);
+      sc.box([-0.012, 0, -sz + 0.012], [0.02, 0.05, 0.024], '#2b2e33');
+    } else if (id === 'broadside') {
+      var by = BY.map(function (y) { return y * 0.4; });                    // element centres along the row (m)
+      sc.box([-0.03, 0, 0], [0.009, 0.92, 0.004], C.boom);                    // support boom behind the elements
+      by.forEach(function (y) {
+        sc.seg([0, y - 0.092, 0.004], [0, y - 0.006, 0.004], 0.0032, C.rod); sc.seg([0, y + 0.006, 0.004], [0, y + 0.092, 0.004], 0.0032, C.rod);
+        sc.box([0, y, 0.004], [0.016, 0.012, 0.012], C.white);                 // feed point of each dipole
+        sc.seg([-0.03, y, 0.004], [-0.008, y, 0.004], 0.004, C.white);          // stand-off
+        sc.seg([-0.022, y, 0.012], [-0.006, y, 0.012], 0.0016, C.brass);        // feed to the element
+      });
+      sc.seg([-0.022, by[0], 0.012], [-0.022, by[3], 0.012], 0.0016, C.brass); sc.seg([-0.03, by[0], 0.016], [-0.03, by[3], 0.016], 0.0016, C.brass);
+      sc.box([-0.03, 0, 0.02], [0.034, 0.034, 0.03], C.white);
+    } else if (id === 'helical') {
+      var g = 0.15;
+      sc.poly([[-0.03, -g, -g], [-0.03, g, -g], [-0.03, g, g], [-0.03, -g, g]], C.plate, { ds: true });
+      sc.seg([-0.03, 0, 0], [0.4, 0, 0], 0.004, C.white);
+      var pts = [], R = 0.4 / K;
+      for (var i = 0; i <= 112; i++) { var t = i / 112; pts.push([0.005 + t * 0.4, R * Math.cos(K * 4 * t), R * Math.sin(K * 4 * t)]); }
+      sc.seg([-0.03, R, 0], [0.005, R, 0], 0.003, C.copper);
+      sc.line(pts, 0.0029, C.copper);
+      sc.seg([-0.04, 0, -g + 0.01], [-0.04, 0, -g + 0.04], 0.006, '#2b2e33');
+    }
+  }
+  var MOUNT = { yagi: [0.03, 0.12], dipole: [0.03, 0.12], slot: [0.165, 0.165], broadside: [0.03, 0.46], helical: [0.165, 0.165] };
+  function transmitAntenna(sc) {
+    var A = antById(S.ant); if (!A) return;
+    var rot = S.mount === 1, h = MOUNT[A.id][rot ? 1 : 0], phi = S.angle * DEG;
+    sc.push(function (p) { var q = rotZ(p, phi); return [q[0], q[1], q[2] + 0.8]; });      // mast frame: rotates with the mast
+    if (!rot) sc.seg([0, 0, 0], [0, 0, h], 0.006, '#2b2e33');
+    else { sc.line([[0, 0, 0], [0, 0, 0.04], [-0.055, 0, 0.04], [-0.055, 0, h], [-0.012, 0, h]], 0.0065, '#2b2e33'); }
+    sc.push(function (p) { var q = rot ? rotX(p, Math.PI / 2) : p; return [q[0], q[1], q[2] + h]; });
+    antennaGeom(sc, A.id);
+    sc.pop(); sc.pop();
+  }
+  function receiveAntenna(sc) {
+    var x = 1.0, h = 0.86, vert = S.detpol === 1;
+    sc.push(function (p) { var q = vert ? rotX(p, Math.PI / 2) : p; q = rotZ(q, Math.PI); return [q[0] + x, q[1], q[2] + h]; });   // faces the transmitter
+    var half = 0.094;
+    sc.seg([0, -half, -0.012], [0, half, -0.012], 0.0034, C.rod); sc.seg([0, -half, 0.012], [0, half, 0.012], 0.0034, C.rod);
+    [-1, 1].forEach(function (s) { var pts = []; for (var k = 0; k <= 8; k++) { var a = -Math.PI / 2 + k / 8 * Math.PI; pts.push([0, s * (half + 0.012 * Math.cos(a)), 0.012 * Math.sin(a)]); } sc.line(pts, 0.0034, C.rod); });
+    sc.box([0.02, 0, 0], [0.03, 0.034, 0.034], C.white);
+    sc.pop();
+    sc.line([[x, 0, 0.8], [x, 0, 0.83], [x, 0, 0.86 - 0.02]], 0.0065, '#2b2e33');
+    sc.seg([x, 0, 0.815], [x, -0.05, 0.815], 0.007, '#2b2e33'); sc.seg([x, -0.05, 0.815], [x, -0.065, 0.815], 0.006, C.brass);
+  }
+  function cable(sc, pts) {                           // Catmull-Rom through the points
+    var out = [];
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      for (var k = 0; k < 8; k++) {
+        var t = k / 8, t2 = t * t, t3 = t2 * t;
+        out.push([0, 1, 2].map(function (j) { return 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3); }));
+      }
+    }
+    out.push(pts[pts.length - 1]);
+    sc.line(out, 0.0035, C.cable);
+  }
+  function mainUnit(sc) {
+    var cx = -0.4, cy = -0.4, w = 0.44, d = 0.3, z0 = 0.03, h = 0.1, fy = cy - d / 2;
+    sc.ellipse([cx + 0.03, cy + 0.03, 0.0008], 0.27, 0.2, '#000000', { alpha: 0.12, layer: -1, ds: true, flat: true });
+    sc.box([cx, cy, z0 + h / 2], [w, d, h], '#e4e5e2');
+    [[-1], [1]].forEach(function (s) { sc.box([cx + s[0] * 0.17, fy + 0.03, 0.015], [0.03, 0.05, 0.03], '#f1f1ef'); });
+    var f = function (x, z) { return [cx - w / 2 + x, fy - 0.0008, z0 + z]; };
+    sc.poly([f(0.012, 0.012), f(w - 0.012, 0.012), f(w - 0.012, h - 0.012), f(0.012, h - 0.012)], '#d9dad6', { bias: 0.002, ds: true });
+    sc.poly([f(0.085, 0.045), f(0.165, 0.045), f(0.165, 0.072), f(0.085, 0.072)], '#9aa596', { bias: 0.006, ds: true });
+    sc.text(f(0.125, 0.0585), lcd3d.main, 0.019, '#16181a', { bias: 0.01, bold: true });
+    sc.text(f(0.125, 0.083), 'Antenna Trainer', 0.009, '#374151', { bias: 0.01 });
+    sc.seg(f(0.03, 0.028), V.add(f(0.03, 0.028), [0, -0.008, 0]), 0.008, '#f59e0b', { bias: 0.01 });
+    [[0.27, 0.07], [0.36, 0.07], [0.36, 0.032], [0.41, 0.07]].forEach(function (k) { sc.seg(f(k[0], k[1]), V.add(f(k[0], k[1]), [0, -0.012, 0]), 0.008, '#f1f0ea', { bias: 0.01 }); });
+    [[0.225, 0.07], [0.39, 0.03], [0.42, 0.03]].forEach(function (k) { sc.seg(f(k[0], k[1]), V.add(f(k[0], k[1]), [0, -0.01, 0]), 0.0055, C.brass, { bias: 0.01 }); });
+    cable(sc, [V.add(f(0.225, 0.07), [0, -0.012, 0]), [cx - w / 2 + 0.24, fy - 0.07, 0.03], [cx - w / 2 + 0.29, fy - 0.1, 0.004], [-0.02, -0.46, 0.004], [0.07, -0.3, 0.004], [0.05, -0.17, 0.004], [0.03, -0.145, 0.05]]);
+  }
+  function detectorBox(sc) {
+    var cx = 1.36, cy = -0.32, w = 0.11, d = 0.05, h = 0.18, fy = cy - d / 2;
+    sc.ellipse([cx + 0.02, cy + 0.02, 0.0008], 0.09, 0.06, '#000000', { alpha: 0.14, layer: -1, ds: true, flat: true });
+    sc.box([cx, cy, h / 2], [w, d, h], '#1a1c20');
+    var f = function (x, z) { return [cx - w / 2 + x, fy - 0.0008, z]; };
+    sc.poly([f(0.015, 0.125), f(w - 0.015, 0.125), f(w - 0.015, 0.158), f(0.015, 0.158)], '#c9d0c3', { bias: 0.006, ds: true });
+    sc.text(f(w / 2, 0.1415), lcd3d.det, 0.022, '#16181a', { bias: 0.01, bold: true });
+    sc.text(f(w / 2, 0.113), 'µA', 0.008, '#d1d5db', { bias: 0.01 });
+    sc.text(f(w / 2, 0.025), 'RF Detector', 0.0085, '#d1d5db', { bias: 0.01 });
+    sc.seg(f(0.028, 0.06), V.add(f(0.028, 0.06), [0, -0.01, 0]), 0.008, '#f1f0ea', { bias: 0.01 });
+    sc.seg(f(0.07, 0.06), V.add(f(0.07, 0.06), [0, -0.006, 0]), 0.0045, '#2b2d31', { bias: 0.01 });
+    sc.seg(f(0.088, 0.06), V.add(f(0.088, 0.06), [0, -0.006, 0]), 0.0045, '#dc2626', { bias: 0.01 });
+    sc.seg([cx, cy, h], [cx, cy, h + 0.016], 0.006, C.brass);
+    cable(sc, [[cx, cy, h + 0.016], [cx - 0.02, cy + 0.02, 0.36], [1.18, -0.16, 0.6], [1.05, -0.1, 0.8], [1.0, -0.065, 0.815]]);
+  }
+  function buildScene() {
+    var sc = new Scene();
+    sc.poly([[-0.95, -0.9, 0], [2.0, -0.9, 0], [2.0, 0.65, 0], [-0.95, 0.65, 0]], C.table, { layer: -2, ds: true });
+    sc.poly([[-0.95, -0.9, 0], [-0.95, -0.9, -0.05], [2.0, -0.9, -0.05], [2.0, -0.9, 0]], '#d8cfc0', { layer: -2, ds: true });
+    stand(sc, 0, 0, true); mastColumn(sc, 0, 0, S.angle * DEG, true); transmitAntenna(sc);
+    stand(sc, 1.0, 0, false); mastColumn(sc, 1.0, 0, Math.PI, false); receiveAntenna(sc);
+    mainUnit(sc); detectorBox(sc);
+    return sc.items;
+  }
+
+  // ---------------------------------------------------------------- camera
+  var VIEWS = {
+    overview: { yaw: -108, pitch: 22, dist: 2.75, target: [0.42, -0.25, 0.3] },
+    tx: { yaw: -52, pitch: 26, dist: 1.5, target: [0.1, 0, 0.8] },
+    rx: { yaw: -148, pitch: 13, dist: 1.3, target: [1.08, -0.12, 0.64] },
+    top: { yaw: -90, pitch: 84, dist: 2.65, target: [0.42, -0.2, 0] }
+  };
+  var cam = JSON.parse(JSON.stringify(VIEWS.overview)), FOV = 36 * DEG;
+  var cv = $('als-3d'), cvWrap = $('als-3dwrap'), cw = 0, ch = 0, dirty = true;
+  function request3d() { dirty = true; }
+  function resize3d() {
+    var r = cvWrap.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    cw = Math.max(200, r.width); ch = Math.max(120, r.height);
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); dirty = true;
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize3d).observe(cvWrap); else window.addEventListener('resize', resize3d);
+
+  function render3d() {
+    if (!cw) return;
+    var ctx = cv.getContext('2d'), dpr = cv.width / cw;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var g = ctx.createLinearGradient(0, 0, 0, ch); g.addColorStop(0, '#eef1f4'); g.addColorStop(1, '#d9dee3');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+    var yaw = cam.yaw * DEG, pitch = cam.pitch * DEG;
+    var eye = V.add(cam.target, V.mul([Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch)], cam.dist));
+    var fwd = V.nrm(V.sub(cam.target, eye)), right = V.nrm(V.cross(fwd, [0, 0, 1])), up = V.cross(right, fwd);
+    var focal = ch / (2 * Math.tan(FOV / 2)), NEAR = 0.05;
+    function proj(p) {
+      var q = V.sub(p, eye), z = V.dot(q, fwd);
+      return [cw / 2 + focal * V.dot(q, right) / z, ch / 2 - focal * V.dot(q, up) / z, z];
+    }
+    var items = buildScene(), list = [];
+    items.forEach(function (it) {
+      if (it.t === 's') {
+        var a = proj(it.a), b = proj(it.b); if (a[2] < NEAR || b[2] < NEAR) return;
+        var z = (a[2] + b[2]) / 2, d = V.nrm(V.sub(it.b, it.a)), dl = V.dot(d, LIGHT);
+        it.f = 0.6 + 0.45 * Math.sqrt(Math.max(0, 1 - dl * dl));
+        it.A = a; it.B = b; it.w = Math.max(0.8, 2 * it.r * focal / z); it.z = z;
+      } else if (it.t === 'p') {
+        var P = it.pts.map(proj); if (P.some(function (p) { return p[2] < NEAR; })) return;
+        var n = V.nrm(V.cross(V.sub(it.pts[1], it.pts[0]), V.sub(it.pts[2], it.pts[0])));
+        var toEye = V.sub(eye, it.pts[0]);
+        if (V.dot(n, toEye) < 0) { if (!it.ds) return; n = V.mul(n, -1); }
+        it.f = it.flat ? 1 : 0.5 + 0.55 * Math.max(0, V.dot(n, LIGHT));
+        it.P = P; it.z = P.reduce(function (s, p) { return s + p[2]; }, 0) / P.length;
+      } else {
+        var tp = proj(it.p); if (tp[2] < NEAR) return;
+        it.P = tp; it.z = tp[2]; it.px = it.size * focal / tp[2];
+        if (it.px < 4.5) return;
+      }
+      list.push(it);
+    });
+    list.sort(function (a, b) { return (a.layer || 0) - (b.layer || 0) || (b.z - b.bias * 1) - (a.z - a.bias * 1); });
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    list.forEach(function (it) {
+      if (it.t === 'p') {
+        ctx.beginPath(); ctx.moveTo(it.P[0][0], it.P[0][1]);
+        for (var i = 1; i < it.P.length; i++) ctx.lineTo(it.P[i][0], it.P[i][1]);
+        ctx.closePath();
+        var col = shade(it.c, it.f, it.alpha);
+        ctx.fillStyle = col; ctx.fill();
+        if (it.alpha == null) { ctx.strokeStyle = col; ctx.lineWidth = 0.7; ctx.stroke(); }
+      } else if (it.t === 's') {
+        ctx.lineCap = it.cap ? 'round' : 'butt';
+        ctx.strokeStyle = shade(it.c, it.f * 0.82); ctx.lineWidth = it.w;
+        ctx.beginPath(); ctx.moveTo(it.A[0], it.A[1]); ctx.lineTo(it.B[0], it.B[1]); ctx.stroke();
+        if (it.w > 3) {
+          ctx.strokeStyle = shade(it.c, Math.min(1.4, it.f * 1.25), 0.85); ctx.lineWidth = it.w * 0.32;
+          var ox = -it.w * 0.18, oy = -it.w * 0.18;
+          ctx.beginPath(); ctx.moveTo(it.A[0] + ox, it.A[1] + oy); ctx.lineTo(it.B[0] + ox, it.B[1] + oy); ctx.stroke();
+        }
+      } else {
+        ctx.font = (it.bold ? '700 ' : '') + it.px.toFixed(1) + 'px system-ui, sans-serif';
+        ctx.fillStyle = it.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(it.s, it.P[0], it.P[1]);
+      }
+    });
+    ctx.lineCap = 'round';
+  }
+
+  // camera interaction
+  var pointers = new Map(), orbit = null;
+  cv.addEventListener('pointerdown', function (e) {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId);
+    orbit = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, pinch: null };
+    if (pointers.size === 2) { var p = Array.from(pointers.values()); orbit.pinch = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); }
+    cv.classList.add('dragging'); segSet('als-views', ''); view = '';
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!pointers.has(e.pointerId) || !orbit) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2 && orbit.pinch) {
+      var p = Array.from(pointers.values()), d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      cam.dist = clamp(orbit.dist * orbit.pinch / d, 0.45, 5);
+    } else {
+      cam.yaw = orbit.yaw - (e.clientX - orbit.x) * 0.35;
+      cam.pitch = clamp(orbit.pitch + (e.clientY - orbit.y) * 0.3, 3, 88);
+    }
+    dirty = true;
+  });
+  function endOrbit(e) { pointers.delete(e.pointerId); if (!pointers.size) { orbit = null; cv.classList.remove('dragging'); } }
+  cv.addEventListener('pointerup', endOrbit); cv.addEventListener('pointercancel', endOrbit);
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.0012), 0.45, 5); dirty = true; segSet('als-views', ''); view = ''; }, { passive: false });
+  cv.addEventListener('dblclick', function () { setView('overview'); });
+  // close-up of the transmitter, framed around the antenna that is mounted
+  var TXFRAME = { yagi: [0.11, 1.25, 1.2], dipole: [0, 0.95, 0.95], slot: [0, 1.1, 1.1], broadside: [-0.02, 1.7, 2.0], helical: [0.18, 1.45, 1.45] };
+  var view = 'overview';
+  function setView(v) {
+    view = v; cam = JSON.parse(JSON.stringify(VIEWS[v]));
+    var A = antById(S.ant);
+    if (v === 'tx' && A) {
+      var f = TXFRAME[A.id], rot = S.mount === 1, h = MOUNT[A.id][rot ? 1 : 0], phi = S.angle * DEG;
+      cam.target = [f[0] * Math.cos(phi), f[0] * Math.sin(phi), 0.8 + h - 0.05];
+      cam.dist = f[rot ? 2 : 1];
+    }
+    segSet('als-views', v); dirty = true;
+  }
+  $('als-views').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setView(b.dataset.v); });
+
+  /* ================================================================ live instruments */
+  var showDet = makeLCD($('als-detlcd'), '#c9d0c3'), showMain = makeLCD($('als-mainlcd'), '#c4ccbf');
+  var lcd3d = { det: '0.0', main: '' }, reading = { det: 0, main: 0 };
+  var filt = { det: 0, main: 0 }, noise = { m: 0, a: 0, mm: 0 }, last = performance.now(), t0 = last, nextSample = 0;
+  var drift = [Math.random() * K, Math.random() * K];
+  function ou(x, tau, sigma, dt) { var y = x - x / tau * dt + sigma * Math.sqrt(2 * dt / tau) * gauss(); return isFinite(y) ? y : 0; }
+  function frame(now) {
+    var dt = clamp((now - last) / 1000, 0, 0.05), t = (now - t0) / 1000; last = now;   // first frame can be slightly in the past
+    noise.m = ou(noise.m, 0.3, 0.003, dt); noise.a = ou(noise.a, 0.25, 0.12, dt); noise.mm = ou(noise.mm, 0.4, 0.002, dt);
+    var dr = 1 + 0.003 * Math.sin(K * t / 73 + drift[0]) + 0.002 * Math.sin(K * t / 31 + drift[1]);
+    var k = 1 - Math.exp(-dt / 0.45);                       // detector and display settle in about a second
+    filt.det += (detectorCurrent() * dr - filt.det) * k;
+    filt.main += (mainCurrent() * dr - filt.main) * k;
+    if (!isFinite(filt.det)) filt.det = 0; if (!isFinite(filt.main)) filt.main = 0;
+    if (t >= nextSample) {                                  // the displays update about three times a second
+      nextSample = t + 0.33;
+      reading.det = Math.max(0, filt.det * (1 + noise.m) + noise.a);
+      reading.main = Math.max(0, filt.main * (1 + noise.mm) + (S.power ? noise.a * 0.5 : 0));
+      var cd = showDet(reading.det, true), cm = showMain(reading.main, S.power);
+      var nd = lcdText(cd), nm = S.power ? lcdText(cm) : '';
+      if (nd !== lcd3d.det || nm !== lcd3d.main) { lcd3d.det = nd; lcd3d.main = nm; dirty = true; }
+    }
+    if (dirty) { dirty = false; render3d(); }
+    requestAnimationFrame(frame);
+  }
+
+  /* ======================================================================== start */
+  knob($('als-k-level'), 'level', 'Level');
+  knob($('als-k-rf'), 'rf', 'RF generator level');
+  knob($('als-k-fs'), 'fs', 'FS adjust');
+  knob($('als-k-mod'), 'modLevel', 'Modulation level');
+  $('als-bench').value = S.bench;
+  syncUnit(); renderCase(); drawDial(); save(); resize3d();
+  requestAnimationFrame(frame);
+
+  // hook for automated checks
+  window.AntennaLabSimulator = { state: S, detectorCurrent: detectorCurrent, mainCurrent: mainCurrent, antennas: ANT,
+    reading: function () { return reading.det; }, display: function () { return lcd3d.det; }, mainDisplay: function () { return lcd3d.main; },
+    setBench: setBench, rotateTo: rotateTo, setView: setView, camera: function () { return cam; } };
+})();
+</script>
+</body>
+</html>
