@@ -424,18 +424,22 @@
     var p = getPat(id); if (!p) return addPattern(mem, true);
     ['name', 'unit', 'step', 'angles', 'raw', 'db', 'nonPos'].forEach(function (k) { p[k] = mem[k]; });
     refreshPat(p);
-    if (id === state.activeId) state.overlay = null;
+    p.visible = true; state.activeId = id; state.overlay = null;   // measure on the pattern just edited
     changed();
     return p;
   }
+  // The measured (active) pattern is kept visible, so Run never measures a curve that is not drawn.
+  function firstVisible() { return state.pats.filter(function (p) { return p.visible; })[0] || null; }
   function removePattern(id) {
     state.pats = state.pats.filter(function (p) { return p.id !== id; });
-    if (state.activeId === id) { state.activeId = state.pats.length ? state.pats[0].id : null; state.overlay = null; }
+    if (state.activeId === id) { var nx = firstVisible() || state.pats[0]; state.activeId = nx ? nx.id : null; state.overlay = null; }
     if (state.editId === id) state.editId = null;
     changed();
   }
   function setActive(id) {
-    if (state.activeId === id) return;
+    var p = getPat(id);
+    if (state.activeId === id && (!p || p.visible)) return;
+    if (p) p.visible = true;
     state.activeId = id; state.overlay = null;
     renderList(); updateMarkersUI(); render(); savePats();
   }
@@ -490,7 +494,13 @@
   $('apl-list').addEventListener('change', function (e) {
     if (e.target.dataset.act !== 'vis') return;
     var p = getPat(Number(e.target.closest('.apl-pat').dataset.id)); if (!p) return;
-    p.visible = e.target.checked; renderList(); render(); savePats();
+    p.visible = e.target.checked;
+    var ap = activePat();
+    if (ap && !ap.visible) {                    // measured pattern hidden: measure on a visible one instead
+      var nx = p.visible ? p : firstVisible();
+      if (nx) { setActive(nx.id); return; }
+    }
+    renderList(); render(); savePats();
   });
   var clearArmed = null;
   $('apl-clearall').addEventListener('click', function () {
@@ -1133,6 +1143,7 @@
     if (!type) { $('apl-measure').focus(); return; }
     var targets = all ? state.pats.filter(function (p) { return p.visible; }) : (activePat() ? [activePat()] : []);
     if (!targets.length) { addLog({ error: all ? 'There are no visible patterns.' : 'Add a pattern first: use Manual Entry or add files.' }); return; }
+    if (!all && !targets[0].visible) { addLog({ error: '“' + targets[0].name + '” is hidden. Tick its box to show it and measure on it.' }); return; }
     targets.forEach(function (p) {
       var r = compute(p, type);
       state.log.push(r.res);
@@ -1370,6 +1381,8 @@
         addPattern(mem, i === s.active, true);
       });
       if (state.pats.length) setMsg('Restored ' + state.pats.length + ' pattern' + (state.pats.length > 1 ? 's' : '') + ' from your previous visit.');
+      var ap = activePat(), fv = firstVisible();
+      if (ap && !ap.visible && fv) state.activeId = fv.id;   // older saves could have a hidden pattern selected
     }
     ensureScaleFits(); renderList(); updateMarkersUI(); resize();
   })();
